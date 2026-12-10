@@ -180,19 +180,77 @@ function showEconomy({ new: added, spent }) {
 // 1 coin up to 9 letters in the last 24 hours, one more for every 10, at most 4.
 const letterPrice = (sent) => Math.min(4, 1 + Math.floor(sent / 10));
 
-function render(data) {
-  const { me } = data;
+// Names of the steps and levels are still drafts.
+const GERDA_STEPS = ['Stranger', 'Acquaintance', 'Companion', 'Friend', 'Confidant', 'Family'];
+const WORLD_LEVELS = ['Loner', 'Crofter', 'Farmer', 'Apprentice', 'Journeyman', 'Master', 'Burgher', 'Alderman', 'Squire', 'Knight', 'Cardinal Archbishop'];
+
+const levelShield = (level) => {
+  if (level >= 11) return SHIELDS.cardinal;
+  if (level >= 8) return SHIELDS.high;
+  return level >= 5 ? SHIELDS.mid : SHIELDS.low;
+};
+
+function showAccount(me) {
+  $('account').hidden = !me;
+  $('visitor').hidden = Boolean(me);
+  $('send-button').disabled = !me;
+  if (!me) {
+    $('welcome').hidden = true;
+    $('signature').textContent = 'sign in to send a letter';
+    return;
+  }
+  const world = WORLD_LEVELS[me.worldLevel - 1];
   $('me-name').textContent = me.name;
-  $('me-coins').textContent = `${me.coins} coins`;
-  $('me-step').textContent = me.step;
-  $('me-gerda').textContent = me.gerda;
-  $('me-quote').textContent = `"${me.quote}"`;
-  $('me-shield').innerHTML = SHIELDS[me.shield];
+  $('me-coins').textContent = `${me.coins} ${me.coins === 1 ? 'coin' : 'coins'}`;
+  $('me-step').textContent = me.gerdaStep;
+  $('me-gerda').textContent = GERDA_STEPS[me.gerdaStep - 1];
+  $('me-shield').innerHTML = levelShield(me.worldLevel);
   $('me-shield').setAttribute('role', 'img');
-  $('me-shield').setAttribute('aria-label', `Status in the world: ${me.world}`);
+  $('me-shield').setAttribute('aria-label', `Status in the world: ${world}`);
+  $('signature').textContent = `${me.name}, ${world}`;
+}
+
+async function call(route, body) {
+  const response = await fetch(route, body === undefined ? undefined
+    : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error);
+  return result;
+}
+
+function setUpAccount() {
+  const run = (action) => async (event) => {
+    event.preventDefault();
+    $('account-error').textContent = '';
+    try { await action(); } catch (error) { $('account-error').textContent = error.message; }
+  };
+  $('new-form').addEventListener('submit', run(async () => {
+    const { account, pin } = await call('/api/accounts', { language: $('language').value });
+    showAccount(account);
+    $('new-login').textContent = account.loginName;
+    $('new-pin').textContent = pin;
+    $('welcome').hidden = false;
+  }));
+  $('login-form').addEventListener('submit', run(async () => {
+    const { account } = await call('/api/login', { name: $('login-name').value, pin: $('login-pin').value });
+    $('login-form').reset();
+    showAccount(account);
+  }));
+  $('logout').addEventListener('click', run(async () => {
+    await call('/api/logout', {});
+    $('new-pin').textContent = '';
+    showAccount(null);
+  }));
+  $('welcome-done').addEventListener('click', () => {
+    $('new-pin').textContent = '';
+    $('welcome').hidden = true;
+  });
+  call('/api/me').then(({ account }) => showAccount(account)).catch((error) => console.error(error));
+}
+
+function render(data) {
   const price = letterPrice(data.lettersLast24h);
   $('letter-price').textContent = `${price} ${price === 1 ? 'coin' : 'coins'}`;
-  $('signature').textContent = `${me.name}, ${me.world}`;
 
   $('now-thought').textContent = `"${data.now.thought}"`;
   $('now-why').textContent = data.now.why;
@@ -239,6 +297,7 @@ function render(data) {
   $('send-button').addEventListener('click', () => { $('send-status').textContent = 'This is a sample. No letter is sent.'; });
 
   buildTabs(data.diary.length > 0);
+  setUpAccount();
 }
 
 fetch('data.json')

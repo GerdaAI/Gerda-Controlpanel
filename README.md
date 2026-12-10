@@ -1,47 +1,43 @@
 # Gerda, publik sida
 
-Sidan med **exempeldata**. Inga konton, ingen databas och ingen koppling till Raspin än.
+Sidan med **konton** (namn och pinkod, sparade i SQLite). Allt annat är fortfarande **exempeldata**.
 
-## Installera på servern
+## Köra på servern
 
-När GitHub har byggt paketet:
+Databasen måste ligga på en volym, annars försvinner alla konton vid nästa uppdatering.
+Lägg till detta på tjänsten i din YAML:
+
+```yaml
+    volumes:
+      - gerda-data:/data
+```
+
+och längst ned i filen:
+
+```yaml
+volumes:
+  gerda-data:
+```
+
+Porten i containern är 8080, som förut. Utan compose:
 
 ```sh
-podman run -d --name gerda --restart=always -p 127.0.0.1:8080:8080 ghcr.io/gerdaai/gerda-controlpanel:latest
+podman run -d --name gerda --restart=always -p 127.0.0.1:8080:8080 -v gerda-data:/data ghcr.io/gerdaai/gerda-controlpanel:latest
 ```
 
-Lägg in i serverns Caddyfile (byt domänen) och ladda om Caddy:
+Appen förutsätter att Caddy står framför och skickar `X-Forwarded-For` och `X-Forwarded-Proto`,
+vilket `reverse_proxy` gör.
 
-```
-gerda.example.com {
-	reverse_proxy 127.0.0.1:8080
-}
-```
-
-Det förutsätter att Caddy körs direkt på servern, inte i en egen container.
-
-Nekas hämtningen av paketet är det troligen privat. Gör det publikt under
-paketets inställningar på GitHub, eller logga in med `podman login ghcr.io`.
-
-## Uppdatera
+## Köra lokalt (Node 24)
 
 ```sh
-podman pull ghcr.io/gerdaai/gerda-controlpanel:latest
-podman rm -f gerda
-podman run -d --name gerda --restart=always -p 127.0.0.1:8080:8080 ghcr.io/gerdaai/gerda-controlpanel:latest
-```
-
-Autostart efter omstart av servern är inte inställt än.
-
-## Titta på sidan utan Podman
-
-```sh
-cd site && python3 -m http.server 8000
+node server/server.js     # http://localhost:8080
+node --test test/*.test.js
 ```
 
 ## Filer
 
 - `site/`: själva sidan. `data.json` innehåller exempeldatan.
-- `site/fonts/`: typsnitten, med licenser.
-- `Containerfile` och `Caddyfile`: paketet.
-- `.github/workflows/build.yml`: bygger paketet vid varje ändring på `main`.
+- `server/`: webbserver och konton. `names.js` är namnlistorna.
+- `test/`: tester, körs även av GitHub före bygget.
+- `Containerfile`: paketet.

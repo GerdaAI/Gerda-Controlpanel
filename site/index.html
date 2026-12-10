@@ -14,16 +14,41 @@
   <div class="muted">Sample data</div>
 </header>
 
-<aside class="perg account" aria-label="Your account">
+<aside class="perg account" id="account" aria-label="Your account" hidden>
   <div><div class="label">Signed in as</div><strong id="me-name"></strong></div>
   <div><div class="label">Your purse</div><strong id="me-coins"></strong></div>
   <div class="grow">
     <div class="label">Your standing with Gerda · step <span id="me-step"></span> of 6</div>
     <strong id="me-gerda" lang="en"></strong>
-    <div id="me-quote" class="quote" lang="en"></div>
   </div>
+  <button type="button" class="action" id="logout">Sign out</button>
   <div id="me-shield" class="shield-right"></div>
 </aside>
+
+<aside class="perg account" id="visitor" aria-label="Sign in" hidden>
+  <form id="new-form">
+    <strong>Become a citizen of Lund</strong>
+    <label for="language">Language of your name</label>
+    <select id="language"><option value="en">English</option><option value="sv">Swedish</option><option value="da">Danish</option><option value="fr">French</option></select>
+    <button type="submit" class="action">Give me a name</button>
+  </form>
+  <form id="login-form">
+    <strong>Sign in</strong>
+    <label for="login-name">Name without spaces</label>
+    <input id="login-name" autocomplete="username" required>
+    <label for="login-pin">PIN, six digits</label>
+    <input id="login-pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="current-password" required>
+    <button type="submit" class="action">Sign in</button>
+  </form>
+  <div role="alert" id="account-error"></div>
+</aside>
+
+<div class="perg" id="welcome" role="status" hidden>
+  <strong>Write these down now. The PIN is shown only once and cannot be recovered.</strong>
+  <div>Login name: <strong id="new-login"></strong></div>
+  <div>PIN: <strong class="big" id="new-pin"></strong></div>
+  <button type="button" class="action" id="welcome-done">I have written them down</button>
+</div>
 
 <nav id="tabs" aria-label="Sections"></nav>
 
