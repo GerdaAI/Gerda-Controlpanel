@@ -87,7 +87,7 @@ Saker skapas på adminsidan: namn, beskrivning, grundpris, antal och en eller fl
 
 Rörelsernas namn i databasen (Gerda-Server behöver använda samma):
 
-walk, jog, run, jump, climb, crawl (krypa), creep (kräla), wade, float, swim, stand, sit, lie, bend, crouch, lift, carry, pull, push, throw, dig, chop (hugga), hit (slå), cut (skära), snip (klippa), grip, squeeze, twist, braid, tie, pour, rub, eat, drink, dress, look, point, wave, dance
+walk, jog, run, jump, climb, crawl (krypa), slither (kräla), wade, float, swim, stand, sit, lie, bend, crouch, lift, carry, pull, push, throw, dig, chop (hugga), hit (slå), cut (skära), snip (klippa), grip, squeeze, twist, braid, tie, pour, rub, eat, drink, dress, look, point, wave, dance, sleep (sova), rest (vila)
 
 ## Köra lokalt (Node 24)
 

@@ -4,11 +4,11 @@ const { DatabaseSync } = require('node:sqlite');
 
 // The movements decided for Gerda. An item gets one or more of them.
 const MOVEMENTS = [
-  'walk', 'jog', 'run', 'jump', 'climb', 'crawl', 'creep', 'wade', 'float', 'swim',
+  'walk', 'jog', 'run', 'jump', 'climb', 'crawl', 'slither', 'wade', 'float', 'swim',
   'stand', 'sit', 'lie', 'bend', 'crouch',
   'lift', 'carry', 'pull', 'push', 'throw', 'dig', 'chop', 'hit', 'cut', 'snip', 'grip', 'squeeze',
   'twist', 'braid', 'tie', 'pour', 'rub',
-  'eat', 'drink', 'dress', 'look', 'point', 'wave', 'dance'
+  'eat', 'drink', 'dress', 'look', 'point', 'wave', 'dance', 'sleep', 'rest'
 ];
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -53,6 +53,8 @@ function openShop(file) {
       at INTEGER NOT NULL
     );
   `);
+
+  db.exec(`UPDATE items SET movements = replace(movements, '"creep"', '"slither"')`);
 
   const all = db.prepare(`
     SELECT i.*, (SELECT count(*) FROM bought b WHERE b.item_id = i.id AND b.at > ?) AS sold
