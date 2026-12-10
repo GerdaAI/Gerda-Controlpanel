@@ -6,7 +6,26 @@ const KEEP_MS = 60 * 24 * 60 * 60 * 1000;
 const PAGE = 50;
 const MAX_ENTRIES = 1000;
 const MAX_TEXT = 1000;
+const MAX_WISHES = 100;
+const MAX_WISH_TEXT = 200;
 const METERS = ['fullness', 'energy', 'wonder', 'joy', 'calm', 'hygiene'];
+
+const percent = (value) => Number.isInteger(value) && value >= 0 && value <= 100;
+const short = (value, max) => typeof value === 'string' && value.length > 0 && value.length <= max;
+
+// A list of wants or longings, cleaned by "pick". Null when something is wrong.
+function wishes(list, pick) {
+  if (!Array.isArray(list) || list.length > MAX_WISHES) return null;
+  const clean = list.map((one) => (one && short(one.id, 64) && short(one.text, MAX_WISH_TEXT) ? pick(one) : null));
+  return clean.includes(null) || new Set(clean.map((one) => one.id)).size !== clean.length ? null : clean;
+}
+
+const want = ({ id, text, strength }) => (percent(strength) ? { id, text, strength } : null);
+
+function longing({ id, kind, text, progress }) {
+  if (kind === 'save') return { id, kind, text };
+  return kind === 'practice' && percent(progress) ? { id, kind, text, progress } : null;
+}
 
 // Returns the cleaned data, or a string that says what is wrong.
 function check(data, now) {
@@ -25,7 +44,12 @@ function check(data, now) {
     if (!text(did) || !did || !text(said) || !text(why)) return `every entry needs "did"; "said" and "why" are optional text, at most ${MAX_TEXT} characters`;
     entries.push({ at, did, said, why });
   }
-  return { meters, entries };
+  // A list that is sent replaces the old one. A list that is left out stays as it was.
+  const wants = data.wants === undefined ? undefined : wishes(data.wants, want);
+  if (wants === null) return `wants must be at most ${MAX_WISHES} of { id, text, strength 0 to 100 }, each id once`;
+  const longings = data.longings === undefined ? undefined : wishes(data.longings, longing);
+  if (longings === null) return `longings must be at most ${MAX_WISHES} of { id, kind "save" or "practice", text; progress 0 to 100 for practice }, each id once`;
+  return { meters, entries, wants, longings };
 }
 
 function openWorld(file) {
@@ -46,11 +70,17 @@ function openWorld(file) {
       updated_at INTEGER NOT NULL
     );
   `);
+  // Databases made before wants and longings get the columns added.
+  const columns = db.prepare('PRAGMA table_info(world)').all().map((column) => column.name);
+  for (const name of ['wants', 'longings']) {
+    if (!columns.includes(name)) db.exec(`ALTER TABLE world ADD COLUMN ${name} TEXT`);
+  }
   // OR IGNORE: if the Pi sends the same batch twice, nothing is doubled.
   const add = db.prepare('INSERT OR IGNORE INTO log (at, did, said, why) VALUES (?, ?, ?, ?)');
   const prune = db.prepare('DELETE FROM log WHERE at < ?');
-  const touch = db.prepare(`INSERT INTO world (id, meters, updated_at) VALUES (1, ?, ?)
-    ON CONFLICT (id) DO UPDATE SET meters = coalesce(excluded.meters, meters), updated_at = excluded.updated_at`);
+  const touch = db.prepare(`INSERT INTO world (id, meters, wants, longings, updated_at) VALUES (1, ?, ?, ?, ?)
+    ON CONFLICT (id) DO UPDATE SET meters = coalesce(excluded.meters, meters), wants = coalesce(excluded.wants, wants),
+      longings = coalesce(excluded.longings, longings), updated_at = excluded.updated_at`);
   const state = db.prepare('SELECT * FROM world WHERE id = 1');
   const newest = db.prepare('SELECT * FROM log WHERE at >= ? ORDER BY at DESC, id DESC LIMIT ?');
   const older = db.prepare('SELECT * FROM log WHERE at >= ? AND (at < ? OR (at = ? AND id < ?)) ORDER BY at DESC, id DESC LIMIT ?');
@@ -63,7 +93,8 @@ function openWorld(file) {
       try {
         for (const e of clean.entries) add.run(e.at, e.did, e.said, e.why);
         prune.run(now - KEEP_MS);
-        touch.run(clean.meters ? JSON.stringify(clean.meters) : null, now);
+        const json = (value) => (value ? JSON.stringify(value) : null);
+        touch.run(json(clean.meters), json(clean.wants), json(clean.longings), now);
         db.exec('COMMIT');
       } catch (error) {
         db.exec('ROLLBACK');
@@ -83,6 +114,8 @@ function openWorld(file) {
       return {
         updatedAt: row ? row.updated_at : null,
         meters: row?.meters ? JSON.parse(row.meters) : null,
+        wants: JSON.parse(row?.wants || '[]').sort((a, b) => b.strength - a.strength),
+        longings: JSON.parse(row?.longings || '[]'),
         log: page.map((e) => ({ at: e.at, did: e.did, said: e.said, why: e.why })),
         next: rows.length > PAGE ? `${last.at}.${last.id}` : null
       };

@@ -57,3 +57,29 @@ test('the Pi sends log and meters; old rows go; the log is paged', async () => {
     assert.equal(second.next, null);
   } finally { server.stop(); }
 });
+
+test('the Pi sends wants and longings; a sent list replaces the old one', async () => {
+  const server = await start(KEY);
+  try {
+    const wants = [{ id: 'a', text: 'Taste honey', strength: 20 }, { id: 'b', text: 'See the sea', strength: 80 }];
+    const longings = [{ id: 'c', kind: 'save', text: 'An axe' }, { id: 'd', kind: 'practice', text: 'Drawing', progress: 35 }];
+    assert.equal((await server.post({ wants, longings })).status, 200);
+    let world = await server.read();
+    assert.deepEqual(world.wants.map((w) => w.id), ['b', 'a']);
+    assert.deepEqual(world.longings, longings);
+
+    assert.equal((await server.post({})).status, 200); // left out: kept
+    assert.equal((await server.read()).wants.length, 2);
+    assert.equal((await server.post({ wants: [] })).status, 200);
+    world = await server.read();
+    assert.deepEqual(world.wants, []);
+    assert.equal(world.longings.length, 2);
+
+    for (const bad of [
+      { wants: [{ id: 'a', text: 'x' }] },
+      { wants: [wants[0], wants[0]] },
+      { longings: [{ id: 'e', kind: 'other', text: 'x' }] },
+      { longings: [{ id: 'e', kind: 'practice', text: 'x' }] }
+    ]) assert.equal((await server.post(bad)).status, 400);
+  } finally { server.stop(); }
+});

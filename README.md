@@ -76,6 +76,22 @@ Pi:n skickar `POST /api/pi` med `Authorization: Bearer <nyckeln>` och `Content-T
 - Högst 1000 rader per anrop. Samma rad två gånger sparas bara en gång.
 - Loggen sparas i 60 dagar.
 
+Det hon vill och längtar efter (valfritt):
+
+```json
+{
+  "wants": [ { "id": "w1", "text": "...", "strength": 70 } ],
+  "longings": [
+    { "id": "l1", "kind": "save", "text": "..." },
+    { "id": "l2", "kind": "practice", "text": "...", "progress": 35 }
+  ]
+}
+```
+
+- Skickas en lista ersätter den hela den gamla. Utelämnas den ligger den gamla kvar. `[]` tömmer.
+- `id` (högst 64 tecken) unikt i listan, `text` högst 200 tecken, `strength` och `progress` heltal 0–100, högst 100 rader per lista.
+- Starkast `strength` visas överst.
+
 ## Butiken
 
 Saker skapas på adminsidan: namn, beskrivning, grundpris, antal och en eller flera rörelser.

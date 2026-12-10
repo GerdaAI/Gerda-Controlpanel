@@ -410,8 +410,29 @@ function showSample(data) {
 const when = (at) => new Date(at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const liveEntry = (e) => logEntry(`${when(e.at)} · ${e.did}`, e.said, e.why);
 
+// Strongest first, as the server sends them. One line when there is nothing at all.
+function showWishes({ wants = [], longings = [] }) {
+  $('no-longing').hidden = Boolean(wants.length || longings.length);
+  $('longing-box').hidden = !longings.length;
+  $('want-box').hidden = !wants.length;
+  $('longings').replaceChildren(...longings.map((l) => {
+    const entry = el('article', { class: 'entry' },
+      el('div', { class: 'muted' }, l.kind === 'save' ? 'Something she is saving for' : 'Something that takes time'),
+      el('strong', { lang: 'en' }, l.text));
+    if (l.kind === 'practice') {
+      const fill = el('div');
+      fill.style.width = `${l.progress}%`;
+      entry.append(el('div', { class: 'meter-head' }, el('span', {}, 'How far she has come'), el('strong', {}, `${l.progress} %`)),
+        el('div', { class: 'bar' }, fill));
+    }
+    return entry;
+  }));
+  $('wants').replaceChildren(...wants.map((w) => el('li', { lang: 'en' }, w.text)));
+}
+
 function showWorld(world) {
   if (!world.updatedAt) return;
+  showWishes(world);
   $('sample-note').textContent = 'The pages about Gerda herself are live where she has sent something.';
   $('snapshot').setAttribute('hidden', '');
   const latest = world.log[0];
