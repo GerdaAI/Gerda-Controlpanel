@@ -1,0 +1,95 @@
+'use strict';
+// What Gerda-Server (the Pi) has sent: her log and her meters.
+const { DatabaseSync } = require('node:sqlite');
+
+const KEEP_MS = 60 * 24 * 60 * 60 * 1000;
+const PAGE = 50;
+const MAX_ENTRIES = 1000;
+const MAX_TEXT = 1000;
+const METERS = ['fullness', 'energy', 'wonder', 'joy', 'calm', 'hygiene'];
+
+// Returns the cleaned data, or a string that says what is wrong.
+function check(data, now) {
+  const { meters, log = [] } = data;
+  if (meters !== undefined) {
+    const good = meters && METERS.every((name) => Number.isInteger(meters[name]) && meters[name] >= 0 && meters[name] <= 100);
+    if (!good) return `meters needs ${METERS.join(', ')} as whole numbers 0 to 100`;
+  }
+  if (!Array.isArray(log) || log.length > MAX_ENTRIES) return `log must be a list of at most ${MAX_ENTRIES} entries`;
+  const text = (value) => typeof value === 'string' && value.length <= MAX_TEXT;
+  const entries = [];
+  for (const entry of log) {
+    const at = typeof entry?.at === 'string' ? Date.parse(entry.at) : NaN;
+    const { did, said = '', why = '' } = entry || {};
+    if (Number.isNaN(at) || at > now + 60 * 60 * 1000) return 'every entry needs "at" as an ISO time that is not in the future';
+    if (!text(did) || !did || !text(said) || !text(why)) return `every entry needs "did"; "said" and "why" are optional text, at most ${MAX_TEXT} characters`;
+    entries.push({ at, did, said, why });
+  }
+  return { meters, entries };
+}
+
+function openWorld(file) {
+  const db = new DatabaseSync(file);
+  db.exec(`
+    PRAGMA busy_timeout = 3000;
+    CREATE TABLE IF NOT EXISTS log (
+      id INTEGER PRIMARY KEY,
+      at INTEGER NOT NULL,
+      did TEXT NOT NULL,
+      said TEXT NOT NULL,
+      why TEXT NOT NULL,
+      UNIQUE (at, did, said)
+    );
+    CREATE TABLE IF NOT EXISTS world (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      meters TEXT,
+      updated_at INTEGER NOT NULL
+    );
+  `);
+  // OR IGNORE: if the Pi sends the same batch twice, nothing is doubled.
+  const add = db.prepare('INSERT OR IGNORE INTO log (at, did, said, why) VALUES (?, ?, ?, ?)');
+  const prune = db.prepare('DELETE FROM log WHERE at < ?');
+  const touch = db.prepare(`INSERT INTO world (id, meters, updated_at) VALUES (1, ?, ?)
+    ON CONFLICT (id) DO UPDATE SET meters = coalesce(excluded.meters, meters), updated_at = excluded.updated_at`);
+  const state = db.prepare('SELECT * FROM world WHERE id = 1');
+  const newest = db.prepare('SELECT * FROM log WHERE at >= ? ORDER BY at DESC, id DESC LIMIT ?');
+  const older = db.prepare('SELECT * FROM log WHERE at >= ? AND (at < ? OR (at = ? AND id < ?)) ORDER BY at DESC, id DESC LIMIT ?');
+
+  return {
+    receive(data, now = Date.now()) {
+      const clean = check(data, now);
+      if (typeof clean === 'string') return { error: clean };
+      db.exec('BEGIN');
+      try {
+        for (const e of clean.entries) add.run(e.at, e.did, e.said, e.why);
+        prune.run(now - KEEP_MS);
+        touch.run(clean.meters ? JSON.stringify(clean.meters) : null, now);
+        db.exec('COMMIT');
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+      return { ok: true };
+    },
+
+    // The newest page of the log, or the page after "before" ("time.id").
+    read(before, now = Date.now()) {
+      const row = state.get();
+      const since = now - KEEP_MS;
+      const [, at, id] = /^(\d+)\.(\d+)$/.exec(before || '') || [];
+      const rows = at ? older.all(since, Number(at), Number(at), Number(id), PAGE + 1) : newest.all(since, PAGE + 1);
+      const page = rows.slice(0, PAGE);
+      const last = page.at(-1);
+      return {
+        updatedAt: row ? row.updated_at : null,
+        meters: row?.meters ? JSON.parse(row.meters) : null,
+        log: page.map((e) => ({ at: e.at, did: e.did, said: e.said, why: e.why })),
+        next: rows.length > PAGE ? `${last.at}.${last.id}` : null
+      };
+    },
+
+    close() { db.close(); }
+  };
+}
+
+module.exports = { openWorld };

@@ -49,6 +49,33 @@ Finns på `/admin/`. Där kan man ge mynt, ändra världsnivå och ta bort konto
         - ADMIN_USERS=dittnamn
   ```
 
+## API för Gerda-Server
+
+Pi:n kontaktar alltid sidan, aldrig tvärtom.
+
+Lägg en hemlig nyckel i YAML-filen (minst 32 tecken, skapa med `openssl rand -hex 32`). Utan den tar sidan inte emot något.
+
+```yaml
+    environment:
+      - PI_KEY=nyckeln
+```
+
+Pi:n skickar `POST /api/pi` med `Authorization: Bearer <nyckeln>` och `Content-Type: application/json`:
+
+```json
+{
+  "meters": { "fullness": 62, "energy": 48, "wonder": 81, "joy": 55, "calm": 37, "hygiene": 22 },
+  "log": [
+    { "at": "2026-12-10T12:40:00+01:00", "did": "dug", "said": "This ground feels soft.", "why": "her wonder was high" }
+  ]
+}
+```
+
+- `log` är allt sedan sist. Den nyaste raden visas som det hon gör nu.
+- `at` och `did` krävs. `said`, `why` och `meters` kan utelämnas.
+- Högst 1000 rader per anrop. Samma rad två gånger sparas bara en gång.
+- Loggen sparas i 60 dagar.
+
 ## Köra lokalt (Node 24)
 
 ```sh

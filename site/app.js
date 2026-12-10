@@ -248,27 +248,70 @@ function setUpAccount() {
   call('/api/me').then(({ account }) => showAccount(account)).catch((error) => console.error(error));
 }
 
+function showMeters(meters) {
+  $('meters').replaceChildren(...meters.map(([name, value]) => {
+    const fill = el('div');
+    fill.style.width = `${value}%`;
+    return el('div', { class: 'meter' },
+      el('div', { class: 'meter-head' }, el('span', {}, name), el('strong', {}, `${value} %`)),
+      el('div', { class: 'bar' }, fill));
+  }));
+}
+
+const logEntry = (time, thought, why) => el('article', { class: 'entry' },
+  el('div', { class: 'muted' }, time),
+  ...(thought ? [el('div', { class: 'thought', lang: 'en' }, `"${thought}"`)] : []),
+  ...(why ? [el('div', { class: 'muted' }, `Why: ${why}`)] : []));
+
+// Shown until Gerda-Server has sent something.
+function showSample(data) {
+  $('now-thought').textContent = `"${data.now.thought}"`;
+  $('now-why').textContent = data.now.why;
+  showMeters(data.meters);
+  $('log').replaceChildren(...data.log.map((e) => logEntry(e.time, e.thought, e.why)));
+}
+
+const when = (at) => new Date(at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const liveEntry = (e) => logEntry(`${when(e.at)} · ${e.did}`, e.said, e.why);
+
+function showWorld(world) {
+  if (!world.updatedAt) return;
+  $('sample-note').textContent = 'Now and Log are live. Everything else is sample data.';
+  $('snapshot').setAttribute('hidden', '');
+  const latest = world.log[0];
+  $('now-thought').textContent = latest?.said ? `"${latest.said}"` : '';
+  $('now-why').textContent = latest
+    ? [when(latest.at), latest.did, latest.why].filter(Boolean).join(' · ') : 'Nothing yet.';
+  showMeters(Object.entries(world.meters || {}).map(([name, value]) => [name[0].toUpperCase() + name.slice(1), value]));
+  $('log').replaceChildren(...world.log.map(liveEntry));
+  showOlder(world.next);
+}
+
+// A button under the log that fetches the next, older page.
+function showOlder(next) {
+  if (!next) return;
+  const button = el('button', { type: 'button', class: 'action' }, 'Show older');
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    try {
+      const page = await call(`/api/world?before=${next}`);
+      button.remove();
+      $('log').append(...page.log.map(liveEntry));
+      showOlder(page.next);
+    } catch (error) {
+      console.error(error);
+      button.disabled = false;
+    }
+  });
+  $('log').append(button);
+}
+
 function render(data) {
   const price = letterPrice(data.lettersLast24h);
   $('letter-price').textContent = `${price} ${price === 1 ? 'coin' : 'coins'}`;
 
-  $('now-thought').textContent = `"${data.now.thought}"`;
-  $('now-why').textContent = data.now.why;
-
-  for (const [name, value] of data.meters) {
-    const fill = el('div');
-    fill.style.width = `${value}%`;
-    $('meters').append(el('div', { class: 'meter' },
-      el('div', { class: 'meter-head' }, el('span', {}, name), el('strong', {}, `${value} %`)),
-      el('div', { class: 'bar' }, fill)));
-  }
-
-  for (const entry of data.log) {
-    $('log').append(el('article', { class: 'entry' },
-      el('div', { class: 'muted' }, entry.time),
-      el('div', { class: 'thought', lang: 'en' }, `"${entry.thought}"`),
-      el('div', { class: 'muted' }, `Why: ${entry.why}`)));
-  }
+  showSample(data);
+  call('/api/world').then(showWorld).catch((error) => console.error(error));
 
   for (const entry of data.diary) {
     $('diary').append(el('article', { class: 'entry diary-entry' },

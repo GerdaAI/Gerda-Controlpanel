@@ -1,8 +1,10 @@
 'use strict';
+const crypto = require('node:crypto');
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const { openAccounts } = require('./accounts');
+const { openWorld } = require('./world');
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -15,11 +17,13 @@ const HEADERS = {
 };
 const NEW_ACCOUNTS_PER_HOUR = 5;
 const COOKIE = 'gerda_session';
+const MIN_KEY = 32;
 
-function createServer({ dataDir, adminUsers = [], siteDir = path.join(__dirname, '..', 'site') }) {
+function createServer({ dataDir, adminUsers = [], piKey = '', siteDir = path.join(__dirname, '..', 'site') }) {
   const adminDir = path.join(__dirname, '..', 'admin');
   fs.mkdirSync(dataDir, { recursive: true });
   const accounts = openAccounts(path.join(dataDir, 'gerda.db'));
+  const world = openWorld(path.join(dataDir, 'gerda.db'));
   const created = new Map(); // address -> times of new accounts, kept in memory
 
   function send(res, status, body, extra = {}) {
@@ -42,12 +46,12 @@ function createServer({ dataDir, adminUsers = [], siteDir = path.join(__dirname,
     return false;
   }
 
-  async function readJson(req) {
+  async function readJson(req, max = 4096) {
     let size = 0;
     const chunks = [];
     for await (const chunk of req) {
       size += chunk.length;
-      if (size > 4096) throw new Error('too large');
+      if (size > max) throw new Error('too large');
       chunks.push(chunk);
     }
     const body = JSON.parse(Buffer.concat(chunks).toString() || '{}');
@@ -56,13 +60,13 @@ function createServer({ dataDir, adminUsers = [], siteDir = path.join(__dirname,
   }
 
   // Reads a JSON body, or answers the request and returns null.
-  async function body(req, res) {
+  async function body(req, res, max) {
     // A form on another site cannot send this content type, so this blocks forged requests.
     if (!String(req.headers['content-type']).startsWith('application/json')) {
       send(res, 415, { error: 'JSON only' });
       return null;
     }
-    try { return await readJson(req); } catch { send(res, 400, { error: 'Bad request' }); return null; }
+    try { return await readJson(req, max); } catch { send(res, 400, { error: 'Bad request' }); return null; }
   }
 
   // Authelia (through Caddy) sets Remote-User. The name must also be listed in ADMIN_USERS,
@@ -96,7 +100,23 @@ function createServer({ dataDir, adminUsers = [], siteDir = path.join(__dirname,
     return send(res, 200, { accounts: accounts.list() });
   }
 
+  // Gerda-Server cannot sign in through Authelia, so it has its own key.
+  // Without a long enough PI_KEY the door is closed.
+  const hash = (value) => crypto.createHash('sha256').update(value).digest();
+  const isPi = (req) => piKey.length >= MIN_KEY
+    && crypto.timingSafeEqual(hash(req.headers.authorization || ''), hash(`Bearer ${piKey}`));
+
   async function api(req, res, route) {
+    if (req.method === 'GET' && route === '/api/world') {
+      return send(res, 200, world.read(new URL(req.url, 'http://x').searchParams.get('before')));
+    }
+    if (req.method === 'POST' && route === '/api/pi') {
+      if (!isPi(req)) return send(res, 401, { error: 'Wrong key' });
+      const sent = await body(req, res, 512 * 1024);
+      if (!sent) return undefined;
+      const result = world.receive(sent);
+      return send(res, result.error ? 400 : 200, result);
+    }
     if (req.method === 'GET' && route === '/api/me') {
       return send(res, 200, { account: accounts.fromToken(token(req)) });
     }
@@ -151,14 +171,15 @@ function createServer({ dataDir, adminUsers = [], siteDir = path.join(__dirname,
     if (route.startsWith('/admin/')) return file(req, res, route.slice('/admin'.length), adminDir);
     return file(req, res, route);
   });
-  server.on('close', () => accounts.close());
+  server.on('close', () => { accounts.close(); world.close(); });
   return server;
 }
 
 if (require.main === module) {
   const server = createServer({
     dataDir: process.env.DATA_DIR || path.join(__dirname, '..', 'data'),
-    adminUsers: (process.env.ADMIN_USERS || '').split(',').map((user) => user.trim()).filter(Boolean)
+    adminUsers: (process.env.ADMIN_USERS || '').split(',').map((user) => user.trim()).filter(Boolean),
+    piKey: process.env.PI_KEY || ''
   });
   const port = Number(process.env.PORT || 8080);
   server.listen(port, () => console.log(`Gerda listens on ${port}`));
