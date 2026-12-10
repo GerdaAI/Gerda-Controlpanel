@@ -21,6 +21,11 @@
         <label>Description <textarea id="item-description" maxlength="300" rows="2" required></textarea></label>
         <label>Base price <input id="item-price" type="number" min="1" max="1000" value="1" required></label>
         <label>Quantity <input id="item-stock" type="number" min="0" max="1000" value="1" required></label>
+        <label>Can be worn <select id="item-wear">
+          <option value="">No</option><option value="hat">Hat</option><option value="cloak">Cloak</option>
+          <option value="apron">Apron</option><option value="bag">Bag</option><option value="cane">Cane</option>
+        </select></label>
+        <label>Worn from level <input id="item-wear-level" type="number" min="1" max="11" value="1" required></label>
         <fieldset><legend>Movements</legend><div id="item-movements" class="checks"></div></fieldset>
         <div class="give">
           <button type="submit" class="action">Save</button>

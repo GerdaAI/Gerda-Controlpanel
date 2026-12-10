@@ -116,6 +116,7 @@ const item = (thing) => el('div', { lang: 'en' },
 
 const coins = (n) => `${n} ${n === 1 ? 'coin' : 'coins'}`;
 let signedIn = false;
+let myLevel = 0;
 let bagItems = [];
 
 async function loadShop() {
@@ -126,10 +127,12 @@ async function loadShop() {
       await act('shop-status', '/api/buy', { id: thing.id, price: thing.price }, () => `${thing.name} is in your backpack.`);
       loadShop().catch(console.error);
     });
-    buy.disabled = !signedIn;
+    const closed = thing.wear && (myLevel || 0) < thing.wearLevel;
+    buy.disabled = !signedIn || closed;
     return el('article', { class: 'perg' },
       el('h3', { lang: 'en' }, thing.name), el('div', { class: 'muted', lang: 'en' }, thing.description),
-      el('div', {}, coins(thing.price)), buy);
+      el('div', {}, coins(thing.price)),
+      ...(thing.wear ? [el('div', { class: 'muted' }, `${capital(thing.wear)} to wear · from level ${thing.wearLevel}`)] : []), buy);
   }));
 }
 
@@ -223,12 +226,63 @@ async function loadSquare() {
     : [el('p', { class: 'note' }, "Members have nothing for sale right now.")]));
 }
 
+const LOOK_FIELDS = ['hair', 'length', 'build', 'colour'];
+const WEAR_TYPES = ['hat', 'cloak', 'apron', 'bag', 'cane'];
+let lookOptions = null;
+
+// What the form says right now, or null while something is not chosen.
+function chosenLook() {
+  const look = { outfit: lookOptions.outfit, clothes: lookOptions.clothes };
+  for (const field of LOOK_FIELDS) {
+    look[field] = $(`look-${field}`).value;
+    if (!look[field]) return null;
+  }
+  look.worn = WEAR_TYPES.map((type) => lookOptions.wearables.find((w) => String(w.item) === $(`wear-${type}`).value)).filter(Boolean);
+  return look;
+}
+
+function previewLook() {
+  const look = chosenLook();
+  $('look-preview').replaceChildren(look ? drawFigure(look) : el('p', { class: 'muted' }, 'Choose hair, build and colour to see yourself.'));
+}
+
+async function loadLook() {
+  $('look-form').hidden = !signedIn;
+  if (!signedIn) return $('look-form').reset();
+  lookOptions = await call('/api/look');
+  const { mine, wearables } = lookOptions;
+  $('look-clothes').textContent = lookOptions.clothes;
+  for (const field of LOOK_FIELDS) {
+    options(`look-${field}`, [['', 'Choose…'], ...lookOptions[field].map((value) => [value, capital(value)])]);
+    if (mine) $(`look-${field}`).value = mine[field];
+  }
+  for (const type of WEAR_TYPES) {
+    const things = wearables.filter((w) => w.type === type && w.open);
+    options(`wear-${type}`, [['', things.length ? 'Nothing' : 'You have none you can wear'], ...things.map((w) => [w.item, w.name])]);
+    $(`wear-${type}`).value = String(mine?.worn.find((w) => w.type === type)?.item ?? '');
+  }
+  return previewLook();
+}
+
+function setUpLook() {
+  $('look-form').addEventListener('change', previewLook);
+  $('look-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const look = chosenLook();
+    if (!look) return;
+    const body = Object.fromEntries(LOOK_FIELDS.map((field) => [field, look[field]]));
+    body.worn = look.worn.map((w) => w.item);
+    if (await act('look-saved', '/api/look', body, () => 'Saved.')) loadStalls().catch(console.error);
+  });
+}
+
 const STALL_FIELDS = ['table', 'roof', 'cloth', 'ornament'];
 const capital = (word) => word[0].toUpperCase() + word.slice(1);
 
 const stallCard = (s) => el('article', { class: 'perg', lang: 'en' },
   el('h3', {}, s.mine ? 'Your stall' : `${s.owner}'s stall`),
   el('div', { class: 'muted' }, `${s.place}, spot ${s.spot} · ${WORLD_LEVELS[s.level - 1]}`),
+  ...(s.look ? [drawFigure(s.look)] : []),
   el('div', {}, `Table: ${s.table}`),
   el('div', {}, `Roof: ${s.roof}`),
   el('div', {}, `Cloth: ${s.cloth}`),
@@ -358,7 +412,7 @@ async function loadEconomy() {
 
 // Everything that can change when someone signs in or does something.
 function refresh() {
-  for (const load of [loadShop, loadLongings, loadStalls, loadSquare, loadLetters, loadRankings, loadEconomy]) load().catch(console.error);
+  for (const load of [loadShop, loadLongings, loadLook, loadStalls, loadSquare, loadLetters, loadRankings, loadEconomy]) load().catch(console.error);
 }
 
 function svg(tag, attributes = {}, text) {
@@ -429,7 +483,8 @@ const levelShield = (level) => {
 
 function showAccount(me) {
   signedIn = Boolean(me);
-  for (const id of ['shop-status', 'stall-status', 'stall-saved', 'send-status', 'longing-status']) $(id).textContent = '';
+  myLevel = me ? me.worldLevel : 0;
+  for (const id of ['shop-status', 'stall-status', 'stall-saved', 'send-status', 'longing-status', 'look-saved']) $(id).textContent = '';
   $('account').hidden = !me;
   $('visitor').hidden = Boolean(me);
   if (!me) {
@@ -590,6 +645,7 @@ function start() {
   buildTabs(false);
   setUpAccount();
   setUpStall();
+  setUpLook();
 }
 
 start();

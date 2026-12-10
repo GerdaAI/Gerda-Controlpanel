@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gerda</title>
 <link rel="stylesheet" href="style.css">
+<script src="figure.js" defer></script>
 <script src="app.js" defer></script>
 </head>
 <body>
@@ -102,7 +103,28 @@
   <div role="status" class="note" id="shop-status"></div>
 </div>
 
-<div data-tab="you" hidden>
+<div data-tab="you" class="you" hidden>
+    <form class="perg form" id="look-form" hidden>
+      <h2>Your appearance</h2>
+      <div class="muted">Your basic clothes follow your level: <span id="look-clothes"></span>.</div>
+      <div id="look-preview"></div>
+      <label for="look-hair">Hair colour</label>
+      <select id="look-hair" required></select>
+      <label for="look-length">Hair length</label>
+      <select id="look-length" required></select>
+      <label for="look-build">Build</label>
+      <select id="look-build" required></select>
+      <label for="look-colour">Colour of your clothes</label>
+      <select id="look-colour" required></select>
+      <strong>Things you wear, at most 4</strong>
+      <label for="wear-hat">Hat</label><select id="wear-hat"></select>
+      <label for="wear-cloak">Cloak</label><select id="wear-cloak"></select>
+      <label for="wear-apron">Apron</label><select id="wear-apron"></select>
+      <label for="wear-bag">Bag</label><select id="wear-bag"></select>
+      <label for="wear-cane">Cane</label><select id="wear-cane"></select>
+      <button type="submit" class="action">Save your appearance</button>
+      <div role="status" id="look-saved"></div>
+    </form>
     <form class="perg form" id="stall-form" hidden>
       <h2>Your stall</h2>
       <div class="muted">It appears on the square once you have chosen everything. Gerda sees it if she comes by.</div>

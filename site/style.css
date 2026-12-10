@@ -47,6 +47,9 @@ h2::after { content: "\2766"; display: block; font-size: 16px; line-height: 1.2;
 .mini svg { display: block; width: 22px; height: 26px; }
 .giving { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
 .giving input { width: 6em; }
+.you:not([hidden]) { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.you .form { flex: 1 1 320px; }
+.figure { width: 140px; height: 233px; align-self: center; }
 .quote { font-style: italic; color: #4E5859; }
 .shield-right { margin-left: auto; }
 

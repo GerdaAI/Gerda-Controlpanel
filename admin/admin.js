@@ -84,6 +84,8 @@ function fill(item) {
   field('description').value = item.description;
   field('price').value = item.price;
   field('stock').value = item.stock;
+  field('wear').value = item.wear || '';
+  field('wear-level').value = item.wearLevel;
   for (const box of checks()) box.checked = item.movements.includes(box.value);
   field('name').focus();
 }
@@ -109,7 +111,8 @@ function itemRow(item) {
     changeItem('api/item/remove', { id: item.id }, `${item.name} is removed.`);
   });
   return el('tr', {},
-    el('td', {}, el('strong', {}, item.name), el('div', { class: 'muted' }, item.description)),
+    el('td', {}, el('strong', {}, item.name), el('div', { class: 'muted' }, item.description),
+      ...(item.wear ? [el('div', { class: 'muted' }, `Worn: ${item.wear}, from level ${item.wearLevel}`)] : [])),
     el('td', {}, item.movements.join(', ')),
     el('td', {}, item.stock ? String(item.stock) : 'Sold out'),
     el('td', {}, String(item.sold)),
@@ -132,6 +135,8 @@ $('item-form').addEventListener('submit', async (event) => {
     description: field('description').value,
     price: Number(field('price').value),
     stock: Number(field('stock').value),
+    wear: field('wear').value,
+    wearLevel: Number(field('wear-level').value),
     movements: checks().filter((box) => box.checked).map((box) => box.value)
   };
   const done = `${item.name} is saved.`;

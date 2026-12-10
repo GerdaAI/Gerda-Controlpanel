@@ -1,6 +1,7 @@
 'use strict';
 // The shop: the owner's items, who bought what, and the moving price.
 const { DatabaseSync } = require('node:sqlite');
+const { TYPES } = require('./looks');
 
 // The movements decided for Gerda. An item gets one or more of them.
 const MOVEMENTS = [
@@ -28,7 +29,11 @@ function check(data) {
   if (!Array.isArray(movements) || !movements.length || !movements.every((m) => MOVEMENTS.includes(m))) {
     return 'Choose at least one movement';
   }
-  return { name, description, price, stock, movements: JSON.stringify([...new Set(movements)]) };
+  const wear = data.wear || null;
+  const wearLevel = wear ? data.wearLevel ?? 1 : 1;
+  if (wear && !TYPES.includes(wear)) return 'Unknown kind of thing to wear';
+  if (!whole(wearLevel, 1, 11)) return 'From level: 1 to 11';
+  return { name, description, price, stock, movements: JSON.stringify([...new Set(movements)]), wear, wearLevel };
 }
 
 function openShop(file) {
@@ -54,6 +59,10 @@ function openShop(file) {
     );
   `);
 
+  const columns = db.prepare('PRAGMA table_info(items)').all().map((c) => c.name);
+  if (!columns.includes('wear')) db.exec('ALTER TABLE items ADD COLUMN wear TEXT');
+  if (!columns.includes('wear_level')) db.exec('ALTER TABLE items ADD COLUMN wear_level INTEGER NOT NULL DEFAULT 1');
+
   db.exec(`UPDATE items SET movements = replace(movements, '"creep"', '"slither"')`);
 
   const all = db.prepare(`
@@ -65,29 +74,34 @@ function openShop(file) {
 
   const list = (now) => all.all(now - DAY_MS).map((i) => ({
     id: i.id, name: i.name, description: i.description, movements: JSON.parse(i.movements),
-    price: i.price, stock: i.stock, sold: i.sold, priceNow: priceNow(i.price, i.sold)
+    price: i.price, stock: i.stock, sold: i.sold, priceNow: priceNow(i.price, i.sold),
+    wear: i.wear, wearLevel: i.wear_level
   }));
 
   return {
     // What visitors see: nothing sold out, and never the movements.
     forSale: (now = Date.now()) => list(now).filter((i) => i.stock > 0)
-      .map((i) => ({ id: i.id, name: i.name, description: i.description, price: i.priceNow })),
+      .map((i) => ({
+        id: i.id, name: i.name, description: i.description, price: i.priceNow,
+        ...(i.wear ? { wear: i.wear, wearLevel: i.wearLevel } : {})
+      })),
 
     list: (now = Date.now()) => list(now),
 
     add(data) {
       const item = check(data);
       if (typeof item === 'string') return { error: item };
-      db.prepare('INSERT INTO items (name, description, movements, price, stock) VALUES (?, ?, ?, ?, ?)')
-        .run(item.name, item.description, item.movements, item.price, item.stock);
+      db.prepare('INSERT INTO items (name, description, movements, price, stock, wear, wear_level) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run(item.name, item.description, item.movements, item.price, item.stock, item.wear, item.wearLevel);
       return { ok: true };
     },
 
     change(id, data) {
       const item = check(data);
       if (typeof item === 'string') return { error: item };
-      const done = db.prepare(`UPDATE items SET name = ?, description = ?, movements = ?, price = ?, stock = ?
-        WHERE id = ? AND removed = 0`).run(item.name, item.description, item.movements, item.price, item.stock, id);
+      const done = db.prepare(`UPDATE items SET name = ?, description = ?, movements = ?, price = ?, stock = ?, wear = ?, wear_level = ?
+        WHERE id = ? AND removed = 0`).run(item.name, item.description, item.movements, item.price, item.stock,
+        item.wear, item.wearLevel, id);
       return done.changes ? { ok: true } : { error: 'No such item' };
     },
 
@@ -103,6 +117,9 @@ function openShop(file) {
         const item = one.get(now - DAY_MS, id);
         let error;
         if (!item || item.stock < 1) error = 'Sold out.';
+        else if (item.wear && db.prepare('SELECT world_level FROM accounts WHERE id = ?').get(accountId).world_level < item.wear_level) {
+          error = `That opens at level ${item.wear_level}.`;
+        }
         else if (priceNow(item.price, item.sold) !== price) error = 'The price has changed. Look again.';
         else if (!db.prepare('UPDATE accounts SET coins = coins - ? WHERE id = ? AND coins >= ?')
           .run(price, accountId, price).changes) error = 'You do not have enough coins.';

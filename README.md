@@ -138,6 +138,15 @@ Medlemmen väljer plats (bland platserna på adminsidan), en ledig ståndplats (
 [ { "id": 3, "placeId": 2, "spot": 1, "owner": "...", "level": 1, "table": "wood", "roof": "straw", "cloth": "red", "ornament": "lantern" } ]
 ```
 
+## Utseendet
+
+Medlemmen väljer hårfärg, hårlängd, kroppsbyggnad, klädfärg och högst 4 saker (en av varje typ). Grundkläderna och vilka färger som finns följer världsnivån (`server/looks.js`). Figuren ritas i `site/figure.js`. En butikssak märks som bärbar på adminsidan (typ och lägsta nivå). I `stalls` skickas `look` till Pi:n, eller `null`:
+
+```json
+"look": { "level": 3, "clothes": "a whole woollen tunic and leather shoes", "hair": "black", "length": "short", "build": "tall",
+  "colour": "yellow", "outfit": 1, "worn": [ { "item": 4, "type": "hat", "name": "Straw hat" } ] }
+```
+
 ## Köra lokalt (Node 24)
 
 ```sh

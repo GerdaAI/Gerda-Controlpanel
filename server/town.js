@@ -1,6 +1,7 @@
 'use strict';
 // Life among the citizens: letters, places, the square, coins, levels, rankings and the economy.
 const { DatabaseSync } = require('node:sqlite');
+const { openLooks } = require('./looks');
 
 const DAY = 24 * 60 * 60 * 1000;
 const WEEK = 7 * DAY;
@@ -135,6 +136,7 @@ function openTown(file) {
   const db = new DatabaseSync(file);
   db.exec('PRAGMA busy_timeout = 3000; PRAGMA foreign_keys = ON;');
   migrate(db);
+  const looks = openLooks(db);
 
   const run = (sql, ...args) => db.prepare(sql).run(...args);
   const get = (sql, ...args) => db.prepare(sql).get(...args);
@@ -256,7 +258,7 @@ function openTown(file) {
   const stallRows = () => all(`SELECT s.*, p.name AS place, a.display_name AS owner, a.world_level AS level
     FROM stalls s JOIN places p ON p.id = s.place_id AND p.removed = 0 JOIN accounts a ON a.id = s.account_id
     WHERE s.spot IS NOT NULL ORDER BY a.display_name`);
-  const looks = (s) => ({ table: s.desk, roof: s.roof, cloth: s.cloth, ornament: s.ornament });
+  const stallParts = (s) => ({ table: s.desk, roof: s.roof, cloth: s.cloth, ornament: s.ornament });
 
   return {
     // Called when a signed-in citizen opens the site.
@@ -389,6 +391,11 @@ function openTown(file) {
       });
     },
 
+    /* Looks */
+
+    lookOptions: (id) => looks.options(id),
+    saveLook: (id, data) => looks.save(id, data),
+
     /* Stalls */
 
     stalls(viewer) {
@@ -405,8 +412,8 @@ function openTown(file) {
         parts: STALL_PARTS,
         places: all('SELECT id, name, spots FROM places WHERE removed = 0 ORDER BY name')
           .map((p) => ({ id: p.id, name: p.name, free: free(p) })),
-        mine: mine ? { place: mine.place_id, spot: mine.spot, ...looks(mine) } : null,
-        stalls: rows.map((s) => ({ owner: s.owner, level: s.level, place: s.place, spot: s.spot, mine: s === mine, ...looks(s) }))
+        mine: mine ? { place: mine.place_id, spot: mine.spot, ...stallParts(mine) } : null,
+        stalls: rows.map((s) => ({ owner: s.owner, level: s.level, place: s.place, spot: s.spot, mine: s === mine, ...stallParts(s), look: looks.of(s.account_id) }))
       };
     },
 
@@ -565,7 +572,7 @@ function openTown(file) {
           gift: l.longing_id ? { name: l.longing_name, longingId: l.longing_id }
             : l.gift ? { name: l.gift, description: l.gift_description, movements: JSON.parse(l.gift_movements) } : null
         })),
-        stalls: stallRows().map((s) => ({ id: s.account_id, placeId: s.place_id, spot: s.spot, owner: s.owner, level: s.level, ...looks(s) }))
+        stalls: stallRows().map((s) => ({ id: s.account_id, placeId: s.place_id, spot: s.spot, owner: s.owner, level: s.level, ...stallParts(s), look: looks.of(s.account_id) }))
       };
     },
 
