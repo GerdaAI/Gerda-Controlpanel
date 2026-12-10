@@ -509,9 +509,6 @@ function render(data) {
         el('em', { lang: 'en' }, entry.thought))));
   }
 
-  for (const [label, value] of data.tokens) {
-    $('tokens').append(el('div', {}, el('dt', {}, label), el('dd', {}, value)));
-  }
 
   for (const button of document.querySelectorAll('[data-sort]')) {
     button.addEventListener('click', () => {
@@ -519,8 +516,6 @@ function render(data) {
       showMembers(button.dataset.sort);
     });
   }
-
-  $('bid-button').addEventListener('click', () => { $('bid-status').textContent = 'This is a sample. No offer is sent.'; });
   $('send-button').addEventListener('click', async () => {
     const body = {
       place: Number($('place').value), text: $('letter').value, price: letterPrice,
