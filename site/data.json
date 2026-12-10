@@ -10,54 +10,54 @@
   },
   "now": {
     "thought": "This ground feels soft. I wonder what is under it.",
-    "why": "12:40 · valde att gräva, för att förundran var hög"
+    "why": "12:40 · chose to dig, because her wonder was high"
   },
   "meters": [
     [
-      "Mättnad",
+      "Fullness",
       62
     ],
     [
-      "Energi",
+      "Energy",
       48
     ],
     [
-      "Förundran",
+      "Wonder",
       81
     ],
     [
-      "Glädje",
+      "Joy",
       55
     ],
     [
-      "Lugn",
+      "Calm",
       37
     ],
     [
-      "Hygien",
+      "Hygiene",
       22
     ]
   ],
   "log": [
     {
-      "time": "12:40 · grävde",
+      "time": "12:40 · dug",
       "thought": "This ground feels soft.",
-      "why": "förundran var hög och det finns lera här."
+      "why": "her wonder was high and there is clay here."
     },
     {
-      "time": "12:10 · hittade ett brev",
+      "time": "12:10 · found a letter",
       "thought": "Someone wrote to me. I will read it twice.",
-      "why": "hon kom hem och brevet låg där."
+      "why": "she came home and the letter was there."
     }
   ],
   "diary": [
     {
-      "when": "Dag 12, kväll",
+      "when": "Day 12, evening",
       "text": "Today i diged. Ther was ~cley~ clay under the grass.\nMuch clay!! My hands is brown *\ni dont know what to do whit it yet",
       "thought": "Is it mine now, if I dug it up?"
     },
     {
-      "when": "Dag 13, morgon",
+      "when": "Day 13, morning",
       "text": "rain. RAIN. i want a ruf ~rof~ roof\na big one, bigger then me",
       "thought": "The water goes everywhere. Houses are clever."
     }
@@ -69,7 +69,7 @@
       "gerda": "Stranger",
       "worldRank": 8,
       "gerdaRank": 1,
-      "active": "9 månader",
+      "active": "9 months",
       "count": 140,
       "shield": "high"
     },
@@ -79,7 +79,7 @@
       "gerda": "Friend",
       "worldRank": 5,
       "gerdaRank": 4,
-      "active": "5 månader",
+      "active": "5 months",
       "count": 96,
       "shield": "mid"
     },
@@ -89,44 +89,44 @@
       "gerda": "Acquaintance",
       "worldRank": 2,
       "gerdaRank": 2,
-      "active": "1 månad",
+      "active": "1 month",
       "count": 15,
       "shield": "low"
     },
     {
-      "name": "Ägaren",
+      "name": "Eskil Ravnsten",
       "world": "Cardinal Archbishop",
       "gerda": "Companion",
       "worldRank": 5,
       "gerdaRank": 3,
-      "active": "5 månader",
+      "active": "5 months",
       "count": 90,
       "shield": "cardinal"
     }
   ],
   "tokens": [
     [
-      "I dag",
-      "150 000"
+      "Today",
+      "150,000"
     ],
     [
-      "Den här månaden",
-      "2,4 miljoner"
+      "This month",
+      "2.4 million"
     ],
     [
-      "Beräknad kostnad",
-      "0,08 €"
+      "Estimated cost",
+      "€0.08"
     ]
   ],
   "stalls": [
     {
-      "owner": "Tove Almögas stånd",
+      "owner": "Tove Almöga's stall",
       "name": "Shovel",
       "description": "Used for digging",
       "price": 8
     },
     {
-      "owner": "Inga Korpstens stånd",
+      "owner": "Inga Korpsten's stall",
       "name": "Rope",
       "description": "Used for tying and pulling",
       "price": 4
@@ -180,5 +180,6 @@
       40,
       40
     ]
-  }
+  },
+  "lettersLast24h": 4
 }

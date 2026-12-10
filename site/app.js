@@ -1,18 +1,18 @@
 'use strict';
 
 const TABS = [
-  ['now', 'Nu', '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'],
-  ['log', 'Loggblogg', '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'],
-  ['diary', 'Dagbok', '<path d="M4 19V5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0 0 4h14v-4"/>'],
-  ['int', 'Intressen', '<path d="M12 3l2.6 5.6 6 .7-4.4 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.4 9.3l6-.7z"/>'],
-  ['stall', 'Torget', '<path d="M3 9l2-5h14l2 5M3 9h18M3 9c0 3 6 3 6 0 0 3 6 3 6 0 0 3 6 3 6 0M5 12v9h14v-9"/>'],
-  ['shop', 'Butik', '<path d="M6 8h12l1 13H5zM9 8V6a3 3 0 0 1 6 0v2"/>'],
-  ['bag', 'Ryggsäck', '<path d="M7 9a5 5 0 0 1 10 0v12H7zM9 4h6M9 14h6v4H9z"/>'],
-  ['mail', 'Brev', '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>'],
-  ['top', 'Topplista', '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4c0 3 2 4 4 4M16 6h4c0 3-2 4-4 4M12 13v5M8 20h8"/>'],
-  ['eco', 'Ekonomi', '<path d="M4 4v16h16M8 16v-4M12 16V8M16 16v-6"/>'],
+  ['now', 'Now', '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'],
+  ['log', 'Log', '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'],
+  ['diary', 'Diary', '<path d="M4 19V5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0 0 4h14v-4"/>'],
+  ['int', 'Interests', '<path d="M12 3l2.6 5.6 6 .7-4.4 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.4 9.3l6-.7z"/>'],
+  ['stall', 'Square', '<path d="M3 9l2-5h14l2 5M3 9h18M3 9c0 3 6 3 6 0 0 3 6 3 6 0 0 3 6 3 6 0M5 12v9h14v-9"/>'],
+  ['shop', 'Shop', '<path d="M6 8h12l1 13H5zM9 8V6a3 3 0 0 1 6 0v2"/>'],
+  ['bag', 'Backpack', '<path d="M7 9a5 5 0 0 1 10 0v12H7zM9 4h6M9 14h6v4H9z"/>'],
+  ['mail', 'Letters', '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>'],
+  ['top', 'Rankings', '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4c0 3 2 4 4 4M16 6h4c0 3-2 4-4 4M12 13v5M8 20h8"/>'],
+  ['eco', 'Economy', '<path d="M4 4v16h16M8 16v-4M12 16V8M16 16v-6"/>'],
   ['tok', 'Tokens', '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>'],
-  ['info', 'Så tänker hon', '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/>']
+  ['info', 'How she thinks', '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/>']
 ];
 
 const plain = (field, edge, mark) =>
@@ -85,10 +85,10 @@ function showMembers(members, sort) {
       el('h3', {}, m.name),
       el('div', { class: 'member-status' }, shield,
         el('div', {}, el('strong', { lang: 'en' }, m.world),
-          el('div', { class: 'muted' }, 'Hos Gerda: ', el('span', { lang: 'en' }, m.gerda)))),
+          el('div', { class: 'muted' }, 'With Gerda: ', el('span', { lang: 'en' }, m.gerda)))),
       el('div', { class: 'member-facts' },
-        el('div', {}, `Aktiv i ${m.active}`),
-        el('div', {}, `${m.count} interaktioner`)));
+        el('div', {}, `Active for ${m.active}`),
+        el('div', {}, `${m.count} interactions`)));
   }));
 }
 
@@ -105,18 +105,18 @@ function exampleButton(label, statusId, message) {
 function showMarket(data) {
   for (const stall of data.stalls) {
     $('stalls').append(el('article', { class: 'perg' },
-      el('h3', {}, stall.owner), item(stall), el('div', {}, `${stall.price} mynt`),
-      exampleButton('Köp', 'stall-status', 'Det här är ett exempel. Inget köps.')));
+      el('h3', {}, stall.owner), item(stall), el('div', {}, `${stall.price} coins`),
+      exampleButton('Buy', 'stall-status', 'This is a sample. Nothing is bought.')));
   }
   for (const thing of data.shop) {
     $('shop').append(el('article', { class: 'perg' },
       el('h3', { lang: 'en' }, thing.name), el('div', { class: 'muted', lang: 'en' }, thing.description),
-      el('div', {}, `${thing.price} mynt`),
-      exampleButton('Köp', 'shop-status', 'Det här är ett exempel. Inget köps.')));
+      el('div', {}, `${thing.price} coins`),
+      exampleButton('Buy', 'shop-status', 'This is a sample. Nothing is bought.')));
   }
   for (const thing of data.bag) {
     $('bag').append(el('div', { class: 'bag-row' }, item(thing),
-      exampleButton('Sälj på torget', 'bag-status', 'Det här är ett exempel. Inget läggs ut.')));
+      exampleButton('Sell at the square', 'bag-status', 'This is a sample. Nothing is listed.')));
   }
 }
 
@@ -155,10 +155,10 @@ function barChart(series, label) {
         class: s.className,
         d: `M${x + j * (width + 2)} 140v${r - height}q0 ${-r} ${r} ${-r}h${width - 2 * r}q${r} 0 ${r} ${r}v${height - r}z`
       });
-      bar.append(svg('title', {}, `Vecka ${i + 1}, ${s.name}: ${value}`));
+      bar.append(svg('title', {}, `Week ${i + 1}, ${s.name}: ${value}`));
       chart.append(bar);
     });
-    chart.append(svg('text', { x: 36 + i * slot + slot / 2, y: 158, 'text-anchor': 'middle' }, `v${i + 1}`));
+    chart.append(svg('text', { x: 36 + i * slot + slot / 2, y: 158, 'text-anchor': 'middle' }, `w${i + 1}`));
   }
   return chart;
 }
@@ -167,26 +167,31 @@ function showEconomy({ new: added, spent }) {
   let total = 0;
   const totals = added.map((value, i) => { total += value - spent[i]; return total; });
   $('eco-now').textContent = total;
-  $('eco-total').append(barChart([{ name: 'i omlopp', values: totals, className: 'one' }], 'Mynt i omlopp vecka för vecka'));
+  $('eco-total').append(barChart([{ name: 'in circulation', values: totals, className: 'one' }], 'Coins in circulation week by week'));
   $('eco-flow').append(barChart([
-    { name: 'nya', values: added, className: 'one' },
-    { name: 'använda', values: spent, className: 'two' }
-  ], 'Nya jämfört med använda mynt per vecka'));
+    { name: 'new', values: added, className: 'one' },
+    { name: 'spent', values: spent, className: 'two' }
+  ], 'New coins against spent coins per week'));
   added.forEach((value, i) => {
     $('eco-table').append(el('tr', {}, ...[i + 1, value, spent[i], totals[i]].map((cell) => el('td', {}, String(cell)))));
   });
 }
 
+// 1 coin up to 9 letters in the last 24 hours, one more for every 10, at most 4.
+const letterPrice = (sent) => Math.min(4, 1 + Math.floor(sent / 10));
+
 function render(data) {
   const { me } = data;
   $('me-name').textContent = me.name;
-  $('me-coins').textContent = `${me.coins} mynt`;
+  $('me-coins').textContent = `${me.coins} coins`;
   $('me-step').textContent = me.step;
   $('me-gerda').textContent = me.gerda;
   $('me-quote').textContent = `"${me.quote}"`;
   $('me-shield').innerHTML = SHIELDS[me.shield];
   $('me-shield').setAttribute('role', 'img');
   $('me-shield').setAttribute('aria-label', `Status in the world: ${me.world}`);
+  const price = letterPrice(data.lettersLast24h);
+  $('letter-price').textContent = `${price} ${price === 1 ? 'coin' : 'coins'}`;
   $('signature').textContent = `${me.name}, ${me.world}`;
 
   $('now-thought').textContent = `"${data.now.thought}"`;
@@ -204,7 +209,7 @@ function render(data) {
     $('log').append(el('article', { class: 'entry' },
       el('div', { class: 'muted' }, entry.time),
       el('div', { class: 'thought', lang: 'en' }, `"${entry.thought}"`),
-      el('div', { class: 'muted' }, `Varför: ${entry.why}`)));
+      el('div', { class: 'muted' }, `Why: ${entry.why}`)));
   }
 
   for (const entry of data.diary) {
@@ -212,7 +217,7 @@ function render(data) {
       handwriting(entry.text),
       el('aside', { class: 'muted' },
         el('div', {}, entry.when),
-        el('div', {}, 'Hon tänkte samtidigt:'),
+        el('div', {}, 'She was thinking:'),
         el('em', { lang: 'en' }, entry.thought))));
   }
 
@@ -230,8 +235,8 @@ function render(data) {
     });
   }
 
-  $('bid-button').addEventListener('click', () => { $('bid-status').textContent = 'Det här är ett exempel. Inget bud skickas.'; });
-  $('send-button').addEventListener('click', () => { $('send-status').textContent = 'Det här är ett exempel. Inget brev skickas.'; });
+  $('bid-button').addEventListener('click', () => { $('bid-status').textContent = 'This is a sample. No offer is sent.'; });
+  $('send-button').addEventListener('click', () => { $('send-status').textContent = 'This is a sample. No letter is sent.'; });
 
   buildTabs(data.diary.length > 0);
 }
@@ -244,5 +249,5 @@ fetch('data.json')
   .then(render)
   .catch((error) => {
     console.error(error);
-    document.querySelector('main').prepend(el('p', { role: 'alert' }, 'Det gick inte att hämta data om Gerda.'));
+    document.querySelector('main').prepend(el('p', { role: 'alert' }, 'Could not load the data about Gerda.'));
   });
