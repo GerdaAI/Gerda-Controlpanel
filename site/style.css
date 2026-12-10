@@ -58,7 +58,6 @@ button[aria-pressed="true"] { background: #69353F; color: #fff; }
 .row { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
 .wide { flex: 999 1 420px; min-width: 0; }
 .narrow { flex: 1 1 260px; }
-.snapshot { width: 100%; border-radius: 8px; background: #E7E0D5; }
 .thought { font-size: 20px; }
 .meter + .meter { margin-top: 14px; }
 .meter-head { display: flex; justify-content: space-between; }

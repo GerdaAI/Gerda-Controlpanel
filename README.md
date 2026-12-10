@@ -1,6 +1,6 @@
 # Gerda, publik sida
 
-Sidan med **konton** (namn och pinkod, sparade i SQLite). Allt annat är fortfarande **exempeldata**.
+Gerdas publika sida med konton (namn och pinkod, sparade i SQLite).
 
 ## Köra på servern
 
@@ -131,7 +131,7 @@ node --test test/*.test.js
 
 ## Filer
 
-- `site/`: själva sidan. `data.json` innehåller exempeldatan.
+- `site/`: själva sidan.
 - `admin/`: adminsidan.
 - `server/`: webbserver och konton. `names.js` är namnlistorna.
 - `test/`: tester, körs även av GitHub före bygget.

@@ -52,6 +52,7 @@ function buildTabs(hasDiary) {
   showTab('now');
 }
 
+// For the diary, once Gerda-Server can send one.
 // Handwriting: ~word~ is crossed out, * is an ink blot, the words wobble a little.
 function handwriting(text) {
   const page = el('div', { class: 'hand', lang: 'en' });
@@ -432,14 +433,6 @@ const logEntry = (time, thought, why) => el('article', { class: 'entry' },
   ...(thought ? [el('div', { class: 'thought', lang: 'en' }, `"${thought}"`)] : []),
   ...(why ? [el('div', { class: 'muted' }, `Why: ${why}`)] : []));
 
-// Shown until Gerda-Server has sent something.
-function showSample(data) {
-  $('now-thought').textContent = `"${data.now.thought}"`;
-  $('now-why').textContent = data.now.why;
-  showMeters(data.meters);
-  $('log').replaceChildren(...data.log.map((e) => logEntry(e.time, e.thought, e.why)));
-}
-
 const when = (at) => new Date(at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const liveEntry = (e) => logEntry(`${when(e.at)} · ${e.did}`, e.said, e.why);
 
@@ -466,14 +459,12 @@ function showWishes({ wants = [], longings = [] }) {
 function showWorld(world) {
   if (!world.updatedAt) return;
   showWishes(world);
-  $('sample-note').textContent = 'The pages about Gerda herself are live where she has sent something.';
-  $('snapshot').setAttribute('hidden', '');
   const latest = world.log[0];
   $('now-thought').textContent = latest?.said ? `"${latest.said}"` : '';
   $('now-why').textContent = latest
     ? [when(latest.at), latest.did, latest.why].filter(Boolean).join(' · ') : 'Nothing yet.';
-  showMeters(Object.entries(world.meters || {}).map(([name, value]) => [name[0].toUpperCase() + name.slice(1), value]));
-  $('log').replaceChildren(...world.log.map(liveEntry));
+  if (world.meters) showMeters(Object.entries(world.meters).map(([name, value]) => [name[0].toUpperCase() + name.slice(1), value]));
+  if (world.log.length) $('log').replaceChildren(...world.log.map(liveEntry));
   showOlder(world.next);
 }
 
@@ -496,19 +487,8 @@ function showOlder(next) {
   $('log').append(button);
 }
 
-function render(data) {
-  showSample(data);
+function start() {
   call('/api/world').then(showWorld).catch((error) => console.error(error));
-
-  for (const entry of data.diary) {
-    $('diary').append(el('article', { class: 'entry diary-entry' },
-      handwriting(entry.text),
-      el('aside', { class: 'muted' },
-        el('div', {}, entry.when),
-        el('div', {}, 'She was thinking:'),
-        el('em', { lang: 'en' }, entry.thought))));
-  }
-
 
   for (const button of document.querySelectorAll('[data-sort]')) {
     button.addEventListener('click', () => {
@@ -532,18 +512,10 @@ function render(data) {
     loadSquare().catch(console.error);
   });
 
-  buildTabs(data.diary.length > 0);
+  // The diary tab stays hidden until Gerda-Server can send a diary.
+  buildTabs(false);
   setUpAccount();
   setUpStall();
 }
 
-fetch('data.json')
-  .then((response) => {
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    return response.json();
-  })
-  .then(render)
-  .catch((error) => {
-    console.error(error);
-    document.querySelector('main').prepend(el('p', { role: 'alert' }, 'Could not load the data about Gerda.'));
-  });
+start();
