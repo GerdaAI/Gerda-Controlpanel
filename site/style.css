@@ -46,9 +46,13 @@ h2::after { content: "\2766"; display: block; font-size: 16px; line-height: 1.2;
 nav { display: flex; justify-content: space-between; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
 button { cursor: pointer; font: 500 16px 'IBM Plex Sans', sans-serif; min-height: 44px; }
 nav button, .sorts button {
-  flex: none; white-space: nowrap; display: flex; align-items: center; gap: 6px;
-  padding: 0 11px; border-radius: 22px; border: 1px solid #69353F; background: #F3EEE6; color: #69353F; font-size: 14px;
+  white-space: nowrap; border: 1px solid #69353F; background: #F3EEE6; color: #69353F;
 }
+nav button {
+  flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 3px;
+  min-height: 56px; padding: 6px 8px; border-radius: 12px; font-size: 13px;
+}
+.sorts button { padding: 0 11px; border-radius: 22px; font-size: 14px; }
 button[aria-pressed="true"] { background: #69353F; color: #fff; }
 
 .row { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
@@ -96,3 +100,23 @@ dd { font-weight: 700; }
 .again { color: #69353F; margin-top: 8px; }
 .decides { border-top: 3px solid #588B8B; padding-top: 8px; }
 .decides.not { border-top-color: #C6B9A6; }
+
+.note { margin: 0 0 12px; }
+.note:empty { display: none; }
+.action { padding: 8px 14px; }
+.bag-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-top: 1px solid #C6B9A6; padding: 12px 0; }
+.chart { flex: 1 1 420px; min-width: 0; }
+.big { font-size: 28px; }
+.legend { display: flex; flex-wrap: wrap; gap: 18px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.key { width: 12px; height: 12px; border-radius: 3px; }
+.key.one { background: #69353F; }
+.key.two { background: #588B8B; }
+.bars { width: 100%; font-size: 12px; }
+.bars text { fill: #4E5859; }
+.bars .grid { stroke: #C6B9A6; }
+.bars .one { fill: #69353F; }
+.bars .two { fill: #588B8B; }
+summary { cursor: pointer; min-height: 32px; }
+table { width: 100%; border-collapse: collapse; text-align: right; }
+th, td { padding: 4px 8px; border-bottom: 1px solid #C6B9A6; }

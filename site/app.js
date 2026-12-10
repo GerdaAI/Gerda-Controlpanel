@@ -5,9 +5,12 @@ const TABS = [
   ['log', 'Loggblogg', '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'],
   ['diary', 'Dagbok', '<path d="M4 19V5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0 0 4h14v-4"/>'],
   ['int', 'Intressen', '<path d="M12 3l2.6 5.6 6 .7-4.4 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.4 9.3l6-.7z"/>'],
-  ['stall', 'Ståndet', '<path d="M3 9l2-5h14l2 5M3 9h18M3 9c0 3 6 3 6 0 0 3 6 3 6 0 0 3 6 3 6 0M5 12v9h14v-9"/>'],
+  ['stall', 'Torget', '<path d="M3 9l2-5h14l2 5M3 9h18M3 9c0 3 6 3 6 0 0 3 6 3 6 0 0 3 6 3 6 0M5 12v9h14v-9"/>'],
+  ['shop', 'Butik', '<path d="M6 8h12l1 13H5zM9 8V6a3 3 0 0 1 6 0v2"/>'],
+  ['bag', 'Ryggsäck', '<path d="M7 9a5 5 0 0 1 10 0v12H7zM9 4h6M9 14h6v4H9z"/>'],
   ['mail', 'Brev', '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>'],
   ['top', 'Topplista', '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4c0 3 2 4 4 4M16 6h4c0 3-2 4-4 4M12 13v5M8 20h8"/>'],
+  ['eco', 'Ekonomi', '<path d="M4 4v16h16M8 16v-4M12 16V8M16 16v-6"/>'],
   ['tok', 'Tokens', '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>'],
   ['info', 'Så tänker hon', '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/>']
 ];
@@ -89,6 +92,91 @@ function showMembers(members, sort) {
   }));
 }
 
+const item = (thing) => el('div', { lang: 'en' },
+  el('strong', {}, thing.name), el('div', { class: 'muted' }, thing.description));
+
+// A button that only says that nothing happens: there is no backend yet.
+function exampleButton(label, statusId, message) {
+  const button = el('button', { type: 'button', class: 'action' }, label);
+  button.addEventListener('click', () => { $(statusId).textContent = message; });
+  return button;
+}
+
+function showMarket(data) {
+  for (const stall of data.stalls) {
+    $('stalls').append(el('article', { class: 'perg' },
+      el('h3', {}, stall.owner), item(stall), el('div', {}, `${stall.price} mynt`),
+      exampleButton('Köp', 'stall-status', 'Det här är ett exempel. Inget köps.')));
+  }
+  for (const thing of data.shop) {
+    $('shop').append(el('article', { class: 'perg' },
+      el('h3', { lang: 'en' }, thing.name), el('div', { class: 'muted', lang: 'en' }, thing.description),
+      el('div', {}, `${thing.price} mynt`),
+      exampleButton('Köp', 'shop-status', 'Det här är ett exempel. Inget köps.')));
+  }
+  for (const thing of data.bag) {
+    $('bag').append(el('div', { class: 'bag-row' }, item(thing),
+      exampleButton('Sälj på torget', 'bag-status', 'Det här är ett exempel. Inget läggs ut.')));
+  }
+}
+
+function svg(tag, attributes = {}, text) {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+// Rounds the axis maximum up to a value that is easy to read.
+function niceMax(value) {
+  const step = 10 ** Math.floor(Math.log10(value || 1));
+  return Math.ceil((value || 1) / step) * step;
+}
+
+function barChart(series, label) {
+  const top = niceMax(Math.max(...series.flatMap((s) => s.values)));
+  const chart = svg('svg', { viewBox: '0 0 440 170', role: 'img', 'aria-label': label, class: 'bars' });
+  for (const tick of [0, top / 2, top]) {
+    const y = 140 - (tick / top) * 120;
+    chart.append(svg('path', { d: `M34 ${y}H436`, class: 'grid' }),
+      svg('text', { x: 28, y: y + 4, 'text-anchor': 'end' }, tick));
+  }
+  const weeks = series[0].values.length;
+  const slot = 400 / weeks;
+  const width = Math.min(24, (slot * 0.7) / series.length);
+  for (let i = 0; i < weeks; i += 1) {
+    const x = 36 + i * slot + (slot - series.length * (width + 2) + 2) / 2;
+    series.forEach((s, j) => {
+      const value = s.values[i];
+      if (value <= 0) return;
+      const height = (value / top) * 120;
+      const r = Math.min(4, height);
+      const bar = svg('path', {
+        class: s.className,
+        d: `M${x + j * (width + 2)} 140v${r - height}q0 ${-r} ${r} ${-r}h${width - 2 * r}q${r} 0 ${r} ${r}v${height - r}z`
+      });
+      bar.append(svg('title', {}, `Vecka ${i + 1}, ${s.name}: ${value}`));
+      chart.append(bar);
+    });
+    chart.append(svg('text', { x: 36 + i * slot + slot / 2, y: 158, 'text-anchor': 'middle' }, `v${i + 1}`));
+  }
+  return chart;
+}
+
+function showEconomy({ new: added, spent }) {
+  let total = 0;
+  const totals = added.map((value, i) => { total += value - spent[i]; return total; });
+  $('eco-now').textContent = total;
+  $('eco-total').append(barChart([{ name: 'i omlopp', values: totals, className: 'one' }], 'Mynt i omlopp vecka för vecka'));
+  $('eco-flow').append(barChart([
+    { name: 'nya', values: added, className: 'one' },
+    { name: 'använda', values: spent, className: 'two' }
+  ], 'Nya jämfört med använda mynt per vecka'));
+  added.forEach((value, i) => {
+    $('eco-table').append(el('tr', {}, ...[i + 1, value, spent[i], totals[i]].map((cell) => el('td', {}, String(cell)))));
+  });
+}
+
 function render(data) {
   const { me } = data;
   $('me-name').textContent = me.name;
@@ -132,6 +220,8 @@ function render(data) {
     $('tokens').append(el('div', {}, el('dt', {}, label), el('dd', {}, value)));
   }
 
+  showMarket(data);
+  showEconomy(data.economy);
   showMembers(data.members, 'world');
   for (const button of document.querySelectorAll('[data-sort]')) {
     button.addEventListener('click', () => {

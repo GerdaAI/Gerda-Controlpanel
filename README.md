@@ -1,6 +1,6 @@
 # Gerda, publik sida
 
-Steg 1: sidan med **exempeldata**. Inga konton, ingen databas och ingen koppling till Raspin än.
+Sidan med **exempeldata**. Inga konton, ingen databas och ingen koppling till Raspin än.
 
 ## Installera på servern
 

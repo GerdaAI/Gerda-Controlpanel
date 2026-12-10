@@ -50,14 +50,31 @@
   <div class="muted">De dyker upp här allteftersom Gerda gör saker.</div>
 </section>
 
-<section data-tab="stall" class="perg form" hidden>
-  <h2>Ståndet</h2>
-  <div>Teckning: domkyrkan i regn</div>
-  <div class="muted">Hon begär 5 mynt</div>
-  <label for="bid">Ditt bud i låtsasmynt</label>
-  <input id="bid" type="number" min="1" value="4">
-  <button type="button" class="action" id="bid-button">Lämna bud</button>
-  <div role="status" id="bid-status"></div>
+<div data-tab="stall" hidden>
+  <div class="cards" id="stalls">
+    <section class="perg">
+      <h2>Gerdas stånd</h2>
+      <div>Teckning: domkyrkan i regn</div>
+      <div class="muted">Hon begär 5 mynt</div>
+      <label for="bid">Ditt bud i låtsasmynt</label>
+      <input id="bid" type="number" min="1" value="4">
+      <button type="button" class="action" id="bid-button">Lämna bud</button>
+      <div role="status" id="bid-status"></div>
+    </section>
+  </div>
+  <div role="status" class="note" id="stall-status"></div>
+</div>
+
+<div data-tab="shop" hidden>
+  <p class="note">Bara medlemmar kan handla här.</p>
+  <div class="cards" id="shop"></div>
+  <div role="status" class="note" id="shop-status"></div>
+</div>
+
+<section data-tab="bag" class="perg form" hidden>
+  <h2>Din ryggsäck</h2>
+  <div id="bag"></div>
+  <div role="status" id="bag-status"></div>
 </section>
 
 <section data-tab="mail" class="perg form" hidden>
@@ -77,6 +94,20 @@
     <button type="button" data-sort="gerda" aria-pressed="false">Hos Gerda</button>
   </div>
   <div id="members" class="cards"></div>
+</div>
+
+<div data-tab="eco" class="row" hidden>
+  <section class="perg chart">
+    <h2>Mynt i omlopp</h2>
+    <div><strong class="big" id="eco-now"></strong> mynt nu</div>
+    <div id="eco-total"></div>
+  </section>
+  <section class="perg chart">
+    <h2>Nya och använda mynt</h2>
+    <div class="legend"><span><i class="key one"></i>Nya</span><span><i class="key two"></i>Använda i butiken</span></div>
+    <div id="eco-flow"></div>
+    <details><summary>Visa som tabell</summary><table><thead><tr><th>Vecka</th><th>Nya</th><th>Använda</th><th>I omlopp</th></tr></thead><tbody id="eco-table"></tbody></table></details>
+  </section>
 </div>
 
 <section data-tab="tok" class="perg form" hidden>
