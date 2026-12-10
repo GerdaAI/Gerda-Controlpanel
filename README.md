@@ -151,7 +151,8 @@ Medlemmen väljer hårfärg, hårlängd, kroppsbyggnad, klädfärg och högst 4 
 
 `POST /api/pi` tar även `snapshot` och `clips` (formatet står i `server/pictures.js`). Sidan ritar dem själv med three.js (`site/view.js`, byggd efter Gerda-Servers `web/gerda.js`).
 
-- Den senaste stillbilden och de fem nyaste klippen sparas.
+- Den senaste stillbilden visas under Now. De fem nyaste klippen visas i fliken Highlights.
+- På adminsidan kan ett klipp sparas för alltid (`/admin/api/clips`, `/admin/api/clip`).
 - En trasig bild hoppas över utan att resten av anropet stoppas.
 - `GET /api/pictures` ger stillbilden och listan med klipp, `GET /api/clip?id=` ett klipp.
 - `POST /api/pi` får vara högst 1 MB.

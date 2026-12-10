@@ -15,7 +15,7 @@ const clip = (n) => ({
 });
 
 test('the still picture and the clips are kept and can be read', async () => {
-  const server = createServer({ dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'gerda-')), piKey: KEY });
+  const server = createServer({ dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'gerda-')), piKey: KEY, adminUsers: ['boss'] });
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   const url = `http://127.0.0.1:${server.address().port}`;
   const post = (body) => fetch(`${url}/api/pi`, {
@@ -44,5 +44,19 @@ test('the still picture and the clips are kept and can be read', async () => {
     now = await get('/api/pictures');
     assert.deepEqual(now.clips.map((c) => c.id), ['c7', 'c6', 'c5', 'c4', 'c3']);
     assert.deepEqual(now.snapshot, snapshot);
+
+    // A saved clip stays past the five, also when sent again; let go, an old one is removed.
+    const admin = (body, user = 'boss') => fetch(`${url}/admin/api/clip`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'Remote-User': user }, body: JSON.stringify(body)
+    });
+    assert.equal((await admin({ id: 'c3', saved: true }, 'someone')).status, 403);
+    assert.equal((await admin({ id: 'nope', saved: true })).status, 400);
+    assert.equal((await admin({ id: 'c3', saved: true })).status, 200);
+    await post({ clips: [clip(3), clip(8)] });
+    now = await get('/api/pictures');
+    assert.deepEqual(now.clips.map((c) => [c.id, c.saved]),
+      [['c8', false], ['c7', false], ['c6', false], ['c5', false], ['c4', false], ['c3', true]]);
+    assert.equal((await admin({ id: 'c3', saved: false })).status, 200);
+    assert.deepEqual((await get('/api/pictures')).clips.map((c) => c.id), ['c8', 'c7', 'c6', 'c5', 'c4']);
   } finally { server.close(); server.closeAllConnections(); }
 });

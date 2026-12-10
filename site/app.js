@@ -2,6 +2,7 @@
 
 const TABS = [
   ['now', 'Now', '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'],
+  ['high', 'Highlights', '<path d="M5 4h14v16H5zM10 9l5 3-5 3z"/>'],
   ['log', 'Log', '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'],
   ['diary', 'Diary', '<path d="M4 19V5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0 0 4h14v-4"/>'],
   ['int', 'Interests', '<path d="M12 3l2.6 5.6 6 .7-4.4 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.4 9.3l6-.7z"/>'],
@@ -38,6 +39,7 @@ function el(tag, props = {}, ...children) {
 function showTab(id) {
   for (const panel of document.querySelectorAll('[data-tab]')) panel.hidden = panel.dataset.tab !== id;
   for (const button of document.querySelectorAll('#tabs button')) button.setAttribute('aria-pressed', button.dataset.id === id);
+  drawingTo(id);
 }
 
 function buildTabs(hasDiary) {
@@ -598,40 +600,61 @@ function showWorld(world) {
 const DOING = { stand: 'is standing', sleep: 'is sleeping', lie: 'is lying down', eat: 'is eating', walk: 'is walking', jog: 'is jogging', run: 'is running' };
 const MOMENT = { letter: 'She finds a letter', attack: 'She is attacked', catch: 'She tries to catch an animal' };
 
-function says(frame, at) {
-  $('view-said').textContent = `Gerda ${DOING[frame.doing] || `: ${frame.doing}`} · ${when(at)}. Drag the picture to turn.`;
+function says(id, frame, at) {
+  $(id).textContent = `Gerda ${DOING[frame.doing] || `: ${frame.doing}`} · ${when(at)}. Drag the picture to turn.`;
 }
 
-async function showPictures({ snapshot, clips }) {
-  if (!snapshot && !clips.length) return;
-  $('view-part').hidden = false;
+// The still picture is on Now, the clips are on Highlights. They share one drawing.
+let drawing = null, snapshot = null;
+
+async function draw(box, said, run) {
   try {
-    const view = await import('./view.js');
-    view.attach($('view'));
-    const press = (chosen) => {
-      for (const other of $('moments').children) other.setAttribute('aria-pressed', other === chosen);
-    };
-    const choice = (label, run) => {
-      const made = button(label, async () => {
-        try { await run(); press(made); } catch (error) { $('view-said').textContent = error.message; }
-      });
-      $('moments').append(made);
-      return made;
-    };
-    const showStill = () => { view.still(snapshot); says(snapshot, snapshot.time); };
-    const latest = snapshot ? choice('Latest', showStill) : null;
-    for (const clip of clips) {
-      choice(`${MOMENT[clip.kind]} · ${when(clip.at)}`, async () => {
-        const full = await call(`/api/clip?id=${encodeURIComponent(clip.id)}`);
-        view.play(full, (frame) => says(frame, full.time));
-      });
-    }
-    if (latest) { showStill(); press(latest); } else $('view-said').textContent = 'Choose a moment.';
+    drawing = drawing || import('./view.js');
+    const view = await drawing;
+    $(box).hidden = false;
+    view.attach($(box));
+    await run(view);
   } catch (error) {
     console.error(error);
-    $('view').hidden = true;
-    $('view-said').textContent = 'This browser cannot draw the picture.';
+    $(box).hidden = true;
+    $(said).textContent = 'The picture cannot be shown right now.';
   }
+}
+
+function showStill() {
+  if (!snapshot) return;
+  draw('view', 'view-said', (view) => { view.still(snapshot); says('view-said', snapshot, snapshot.time); });
+}
+
+// Called when a tab is opened: the drawing moves to it.
+function drawingTo(tab) {
+  if (tab === 'now') showStill();
+  if (tab === 'high') {
+    $('high-view').hidden = true;
+    $('high-said').textContent = $('moments').children.length ? 'Choose a moment.' : '';
+    for (const other of $('moments').children) other.setAttribute('aria-pressed', 'false');
+  }
+}
+
+function showPictures({ snapshot: latest, clips }) {
+  snapshot = latest;
+  $('no-moments').hidden = clips.length > 0;
+  $('moments').replaceChildren(...clips.map((clip) => {
+    const made = button(`${MOMENT[clip.kind]} · ${when(clip.at)}`, async () => {
+      for (const other of $('moments').children) other.setAttribute('aria-pressed', other === made);
+      await draw('high-view', 'high-said', async (view) => {
+        const full = await call(`/api/clip?id=${encodeURIComponent(clip.id)}`);
+        if ($('high-view').parentElement.hidden) return; // another tab was opened meanwhile
+        view.play(full, (frame) => says('high-said', frame, full.time));
+      });
+    });
+    made.setAttribute('aria-pressed', 'false');
+    return made;
+  }));
+  $('high-said').textContent = clips.length ? 'Choose a moment.' : '';
+  if (!snapshot) return;
+  $('view-part').hidden = false;
+  if (!document.querySelector('[data-tab="now"]').hidden) showStill();
 }
 
 // A button under the log that fetches the next, older page.

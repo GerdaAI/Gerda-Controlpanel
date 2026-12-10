@@ -798,7 +798,7 @@ function walk(time) {
 
 food.visible = false;  // what is in her basket is not sent
 const canvas = renderer.domElement;
-let box = null, timer = null;
+let box = null, timer = null, watch = null;
 
 function resize() {
   const wide = box.clientWidth, high = box.clientHeight;
@@ -853,12 +853,17 @@ function render(time) {
   renderer.render(sheet, flat);
 }
 
+// One canvas, moved to the box that is looked at.
 export function attach(element) {
+  if (!watch) {
+    watch = new ResizeObserver(resize);
+    renderer.setAnimationLoop(render);
+  }
+  if (box) watch.unobserve(box);
   box = element;
   box.replaceChildren(canvas);
-  new ResizeObserver(resize).observe(box);
+  watch.observe(box);
   resize();
-  renderer.setAnimationLoop(render);
 }
 
 const asleepIn = doing => doing === "sleep" || doing === "lie";

@@ -240,6 +240,31 @@ call('api/town').then(showTown).catch((error) => { $('letter-message').textConte
 call('api/accounts').then(({ accounts }) => show(accounts))
   .catch((error) => { $('message').textContent = error.message; });
 
+const MOMENTS = { letter: 'She finds a letter', attack: 'She is attacked', catch: 'She tries to catch an animal' };
+
+function showClips({ clips }) {
+  $('clips').replaceChildren(...clips.map((clip) => {
+    const keep = el('button', { type: 'button', class: 'action' }, clip.saved ? 'Stop saving' : 'Save');
+    keep.addEventListener('click', async () => {
+      keep.disabled = true;
+      try {
+        showClips(await call('api/clip', { id: clip.id, saved: !clip.saved }));
+        $('clip-message').textContent = clip.saved ? 'No longer saved.' : 'Saved.';
+      } catch (error) {
+        keep.disabled = false;
+        $('clip-message').textContent = error.message;
+      }
+    });
+    return el('tr', {},
+      el('td', {}, MOMENTS[clip.kind], clip.saved ? el('strong', {}, ' · saved') : ''),
+      el('td', {}, new Date(clip.at).toLocaleString('sv-SE', { dateStyle: 'short', timeStyle: 'short' })),
+      el('td', {}, keep));
+  }));
+  if (!clips.length) $('clip-message').textContent = 'No clips yet.';
+}
+
+call('api/clips').then(showClips).catch((error) => { $('clip-message').textContent = error.message; });
+
 $('log-clear').addEventListener('click', async () => {
   if (!window.confirm('Empty the whole log for good?')) return;
   try {

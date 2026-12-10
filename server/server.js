@@ -91,10 +91,17 @@ function createServer({ dataDir, adminUsers = [], piKey = '', siteDir = path.joi
     const items = () => ({ items: shop.list(), movements: MOVEMENTS });
     if (req.method === 'GET' && route === '/admin/api/items') return send(res, 200, items());
     if (req.method === 'GET' && route === '/admin/api/town') return send(res, 200, town.admin());
+    if (req.method === 'GET' && route === '/admin/api/clips') return send(res, 200, { clips: pictures.read().clips });
     if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
     const data = await body(req, res);
     if (!data) return undefined;
     const { id, coins, level } = data;
+    if (route === '/admin/api/clip') {
+      const result = pictures.save(id, data.saved);
+      if (result.error) return send(res, 400, result);
+      console.log(`admin ${req.headers['remote-user']}: ${route} ${id} saved=${data.saved}`);
+      return send(res, 200, result);
+    }
     if (route === '/admin/api/log/clear') {
       const removed = world.clearLog();
       console.log(`admin ${req.headers['remote-user']}: ${route} ${removed} rows`);

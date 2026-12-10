@@ -2,7 +2,7 @@
 // The still picture and the short clips from Gerda-Server. The page draws them itself.
 const { DatabaseSync } = require('node:sqlite');
 
-const MOST_CLIPS = 5; // the newest are kept
+const MOST_CLIPS = 5; // the newest stay; saved ones stay for good
 const KINDS = ['letter', 'attack', 'catch'];
 
 const number = (v) => Number.isFinite(v) && Math.abs(v) < 1e7;
@@ -54,11 +54,19 @@ function openPictures(file) {
     CREATE TABLE IF NOT EXISTS snapshot (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS clips (id TEXT PRIMARY KEY, at INTEGER NOT NULL, kind TEXT NOT NULL, data TEXT NOT NULL);
   `);
+  // Databases made before clips could be saved get the column added.
+  if (!db.prepare('PRAGMA table_info(clips)').all().some((c) => c.name === 'saved')) {
+    db.exec('ALTER TABLE clips ADD COLUMN saved INTEGER NOT NULL DEFAULT 0');
+  }
   const keepStill = db.prepare('INSERT INTO snapshot VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET data = excluded.data');
-  const keepClip = db.prepare('INSERT OR REPLACE INTO clips VALUES (?, ?, ?, ?)');
-  const prune = db.prepare('DELETE FROM clips WHERE id NOT IN (SELECT id FROM clips ORDER BY at DESC, id DESC LIMIT ?)');
+  // A clip that is sent again stays saved.
+  const keepClip = db.prepare(`INSERT INTO clips (id, at, kind, data) VALUES (?, ?, ?, ?)
+    ON CONFLICT (id) DO UPDATE SET at = excluded.at, kind = excluded.kind, data = excluded.data`);
+  const prune = db.prepare('DELETE FROM clips WHERE saved = 0 AND id NOT IN (SELECT id FROM clips ORDER BY at DESC, id DESC LIMIT ?)');
   const theStill = db.prepare('SELECT data FROM snapshot');
-  const clips = db.prepare('SELECT id, at, kind FROM clips ORDER BY at DESC, id DESC');
+  const clips = db.prepare('SELECT id, at, kind, saved FROM clips ORDER BY at DESC, id DESC');
+  const mark = db.prepare('UPDATE clips SET saved = ? WHERE id = ?');
+  const listed = () => clips.all().map((c) => ({ ...c, saved: Boolean(c.saved) }));
   const oneClip = db.prepare('SELECT data FROM clips WHERE id = ?');
 
   return {
@@ -79,7 +87,15 @@ function openPictures(file) {
 
     read() {
       const row = theStill.get();
-      return { snapshot: row ? JSON.parse(row.data) : null, clips: clips.all().map((c) => ({ ...c })) };
+      return { snapshot: row ? JSON.parse(row.data) : null, clips: listed() };
+    },
+
+    // Admin: keep a clip for good, or let it go. Returns the new list.
+    save(id, saved) {
+      if (typeof id !== 'string' || typeof saved !== 'boolean') return { error: 'Bad request' };
+      if (!mark.run(Number(saved), id).changes) return { error: 'No such clip' };
+      prune.run(MOST_CLIPS);
+      return { clips: listed() };
     },
 
     clip(id) {
