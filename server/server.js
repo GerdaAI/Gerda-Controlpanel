@@ -165,6 +165,7 @@ function createServer({ dataDir, adminUsers = [], piKey = '', siteDir = path.joi
     if (req.method === 'GET') {
       const viewer = accounts.idFromToken(token(req));
       if (route === '/api/letters') return send(res, 200, town.letters(viewer));
+      if (route === '/api/stalls') return send(res, 200, town.stalls(viewer));
       if (route === '/api/square') return send(res, 200, { listings: town.square(viewer) });
       if (route === '/api/members') return send(res, 200, { members: town.members() });
       if (route === '/api/economy') return send(res, 200, { weeks: town.economy() });
@@ -206,6 +207,7 @@ function createServer({ dataDir, adminUsers = [], piKey = '', siteDir = path.joi
     }
     const member = {
       '/api/letters': (me) => town.send(me, data),
+      '/api/stall': (me) => town.saveStall(me, data),
       '/api/square/sell': (me) => town.sellItem(me, data.item, data.price),
       '/api/square/offer': (me) => town.offer(me, data.listing, data.amount),
       '/api/square/answer': (me) => town.answer(me, data.offer, data.accept === true),

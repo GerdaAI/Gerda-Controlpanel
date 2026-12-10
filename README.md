@@ -114,6 +114,14 @@ Reglerna finns i `server/town.js`.
 - Nivån sjunker efter 14 + 7 × nivå dagar utan besök, 10 poäng i veckan.
 - Oanvända konton raderas efter 3 månader + 1 per nivå över 1.
 
+## Stånden
+
+Medlemmen väljer plats (bland platserna på adminsidan), bord, tak, tygfärg och prydnad. Allt väljs ur listor (`STALL_PARTS` i `server/town.js`). Svaret på `POST /api/pi` har även `stalls`:
+
+```json
+[ { "id": 3, "placeId": 2, "owner": "...", "level": 1, "table": "wood", "roof": "straw", "cloth": "red", "ornament": "lantern" } ]
+```
+
 ## Köra lokalt (Node 24)
 
 ```sh

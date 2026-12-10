@@ -221,6 +221,39 @@ async function loadSquare() {
     : [el('p', { class: 'note' }, "No members' stalls right now.")]));
 }
 
+const STALL_FIELDS = ['table', 'roof', 'cloth', 'ornament'];
+const capital = (word) => word[0].toUpperCase() + word.slice(1);
+
+const stallCard = (s) => el('article', { class: 'perg', lang: 'en' },
+  el('h3', {}, s.mine ? 'Your stall' : `${s.owner}'s stall`),
+  el('div', { class: 'muted' }, `${s.place} · ${WORLD_LEVELS[s.level - 1]}`),
+  el('div', {}, `Table: ${s.table}`),
+  el('div', {}, `Roof: ${s.roof}`),
+  el('div', {}, `Cloth: ${s.cloth}`),
+  el('div', {}, `Ornament: ${s.ornament}`));
+
+async function loadStalls() {
+  const { parts, places, mine, stalls } = await call('/api/stalls');
+  const choose = (id, list, chosen) => {
+    options(id, [['', 'Choose…'], ...list]);
+    if (chosen !== undefined) $(id).value = String(chosen);
+  };
+  $('stall-form').hidden = !signedIn;
+  if (!signedIn) $('stall-form').reset();
+  choose('stall-place', places.map((p) => [p.id, p.name]), mine?.place);
+  for (const part of STALL_FIELDS) choose(`stall-${part}`, parts[part].map((value) => [value, capital(value)]), mine?.[part]);
+  $('stall-list').replaceChildren(...stalls.map(stallCard));
+}
+
+function setUpStall() {
+  $('stall-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const body = { place: Number($('stall-place').value) };
+    for (const part of STALL_FIELDS) body[part] = $(`stall-${part}`).value;
+    if (await act('stall-saved', '/api/stall', body, () => 'Saved.')) loadStalls().catch(console.error);
+  });
+}
+
 let letterPrice = 1;
 const day = (at) => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
@@ -254,7 +287,7 @@ async function loadEconomy() {
 
 // Everything that can change when someone signs in or does something.
 function refresh() {
-  for (const load of [loadShop, loadBag, loadSquare, loadLetters, loadRankings, loadEconomy]) load().catch(console.error);
+  for (const load of [loadShop, loadBag, loadStalls, loadSquare, loadLetters, loadRankings, loadEconomy]) load().catch(console.error);
 }
 
 function svg(tag, attributes = {}, text) {
@@ -325,7 +358,7 @@ const levelShield = (level) => {
 
 function showAccount(me) {
   signedIn = Boolean(me);
-  for (const id of ['shop-status', 'stall-status', 'send-status']) $(id).textContent = '';
+  for (const id of ['shop-status', 'stall-status', 'stall-saved', 'send-status']) $(id).textContent = '';
   $('account').hidden = !me;
   $('visitor').hidden = Boolean(me);
   if (!me) {
@@ -506,6 +539,7 @@ function render(data) {
 
   buildTabs(data.diary.length > 0);
   setUpAccount();
+  setUpStall();
 }
 
 fetch('data.json')

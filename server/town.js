@@ -12,6 +12,14 @@ const OWNER_LEVEL = 11;
 const THRESHOLDS = [0, 10, 25, 50, 80, 120, 170, 230, 300, 400];
 const POINTS = { visit: 1, letter: 2, gift: 3 };
 
+// What a stall can look like. Chosen from lists only, so no member's own words ever reach Gerda.
+const STALL_PARTS = {
+  table: ['wood', 'stone', 'woven branches'],
+  roof: ['cloth', 'straw', 'wood', 'none'],
+  cloth: ['red', 'blue', 'green', 'yellow', 'brown', 'undyed'],
+  ornament: ['flowers', 'ribbons', 'lantern', 'sign', 'none']
+};
+
 const levelFor = (points) => THRESHOLDS.filter((needed) => points >= needed).length;
 const weeklyCoins = (level) => 1 + Math.ceil(level / 2);
 const graceDays = (level) => 14 + 7 * level;
@@ -81,6 +89,11 @@ function migrate(db) {
       amount INTEGER NOT NULL,
       status TEXT NOT NULL DEFAULT 'pending',
       at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS stalls (
+      account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+      place_id INTEGER NOT NULL REFERENCES places(id),
+      desk TEXT NOT NULL, roof TEXT NOT NULL, cloth TEXT NOT NULL, ornament TEXT NOT NULL
     );
   `);
   // The two places to begin with. Added once, so removing them is final.
@@ -214,6 +227,12 @@ function openTown(file) {
 
   const place = (id) => get('SELECT * FROM places WHERE id = ? AND removed = 0', id);
 
+  // A stall at a removed place is not shown until its owner chooses a new one.
+  const stallRows = () => all(`SELECT s.*, p.name AS place, a.display_name AS owner, a.world_level AS level
+    FROM stalls s JOIN places p ON p.id = s.place_id AND p.removed = 0 JOIN accounts a ON a.id = s.account_id
+    ORDER BY a.display_name`);
+  const looks = (s) => ({ table: s.desk, roof: s.roof, cloth: s.cloth, ornament: s.ornament });
+
   return {
     // Called when a signed-in citizen opens the site.
     visit(id, now = Date.now()) {
@@ -297,6 +316,30 @@ function openTown(file) {
         addPoints(sender, POINTS.letter + (gift ? POINTS.gift : 0));
         return undefined;
       });
+    },
+
+    /* Stalls */
+
+    stalls(viewer) {
+      const rows = stallRows();
+      const mine = rows.find((s) => s.account_id === viewer);
+      return {
+        parts: STALL_PARTS,
+        places: all('SELECT id, name FROM places WHERE removed = 0 ORDER BY name'),
+        mine: mine ? { place: mine.place_id, ...looks(mine) } : null,
+        stalls: rows.map((s) => ({ owner: s.owner, level: s.level, place: s.place, mine: s === mine, ...looks(s) }))
+      };
+    },
+
+    saveStall(owner, data) {
+      if (!place(data.place)) return { error: 'Choose a place.' };
+      for (const [part, allowed] of Object.entries(STALL_PARTS)) {
+        if (!allowed.includes(data[part])) return { error: `Choose ${part === 'cloth' ? 'a colour' : `a ${part}`}.` };
+      }
+      run(`INSERT INTO stalls VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (account_id) DO UPDATE SET place_id = excluded.place_id,
+        desk = excluded.desk, roof = excluded.roof, cloth = excluded.cloth, ornament = excluded.ornament`,
+      owner, data.place, data.table, data.roof, data.cloth, data.ornament);
+      return { ok: true };
     },
 
     /* The square */
@@ -428,7 +471,8 @@ function openTown(file) {
         letters: all(`${LETTERS} WHERE l.found_at IS NULL AND l.removed = 0 ORDER BY l.id`).map((l) => ({
           id: l.id, placeId: l.place_id, text: l.text, from: l.from_name, level: l.from_level, secret: Boolean(l.secret),
           gift: l.gift ? { name: l.gift, description: l.gift_description, movements: JSON.parse(l.gift_movements) } : null
-        }))
+        })),
+        stalls: stallRows().map((s) => ({ id: s.account_id, placeId: s.place_id, owner: s.owner, level: s.level, ...looks(s) }))
       };
     },
 

@@ -91,6 +91,22 @@
       <button type="button" class="action" id="bid-button">Make an offer</button>
       <div role="status" id="bid-status"></div>
     </section>
+    <form class="perg" id="stall-form" hidden>
+      <h2>Your stall</h2>
+      <div class="muted">It appears on the square once you have chosen everything. Gerda sees it if she comes by.</div>
+      <label for="stall-place">Where it stands</label>
+      <select id="stall-place" required></select>
+      <label for="stall-table">Table</label>
+      <select id="stall-table" required></select>
+      <label for="stall-roof">Roof</label>
+      <select id="stall-roof" required></select>
+      <label for="stall-cloth">Colour of the cloth</label>
+      <select id="stall-cloth" required></select>
+      <label for="stall-ornament">Ornament</label>
+      <select id="stall-ornament" required></select>
+      <button type="submit" class="action">Save your stall</button>
+      <div role="status" id="stall-saved"></div>
+    </form>
     <form class="perg" id="sell-form" hidden>
       <h2>Sell something</h2>
       <label for="sell-item">From your backpack</label>
@@ -102,6 +118,7 @@
   </div>
   <div role="status" class="note" id="stall-status"></div>
   <div class="cards" id="listings"></div>
+  <div class="cards" id="stall-list"></div>
 </div>
 
 <div data-tab="shop" hidden>
