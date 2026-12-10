@@ -152,3 +152,6 @@ details.perg { display: block; }
 .offer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-top: 1px solid #C6B9A6; padding-top: 10px; }
 .offer span { flex: 1 1 100%; }
 .bag-row strong { margin-left: auto; }
+#view-part { display: flex; flex-direction: column; gap: 10px; }
+.view { height: 420px; border: 1px solid #665A49; border-radius: 3px; overflow: hidden; }
+.view canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; }

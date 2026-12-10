@@ -147,6 +147,15 @@ Medlemmen väljer hårfärg, hårlängd, kroppsbyggnad, klädfärg och högst 4 
   "colour": "yellow", "outfit": 1, "worn": [ { "item": 4, "type": "hat", "name": "Straw hat" } ] }
 ```
 
+## Stillbild och klipp
+
+`POST /api/pi` tar även `snapshot` och `clips` (formatet står i `server/pictures.js`). Sidan ritar dem själv med three.js (`site/view.js`, byggd efter Gerda-Servers `web/gerda.js`).
+
+- Den senaste stillbilden och de fem nyaste klippen sparas.
+- En trasig bild hoppas över utan att resten av anropet stoppas.
+- `GET /api/pictures` ger stillbilden och listan med klipp, `GET /api/clip?id=` ett klipp.
+- `POST /api/pi` får vara högst 1 MB.
+
 ## Köra lokalt (Node 24)
 
 ```sh

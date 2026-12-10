@@ -7,6 +7,7 @@ const { openAccounts } = require('./accounts');
 const { openWorld } = require('./world');
 const { openShop, MOVEMENTS } = require('./shop');
 const { openTown } = require('./town');
+const { openPictures } = require('./pictures');
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -30,6 +31,7 @@ function createServer({ dataDir, adminUsers = [], piKey = '', siteDir = path.joi
   // After accounts and shop: it adds to their tables.
   const town = openTown(path.join(dataDir, 'gerda.db'));
   town.tidy();
+  const pictures = openPictures(path.join(dataDir, 'gerda.db'));
   const hourly = setInterval(() => {
     try { town.tidy(); } catch (error) { console.error(error); }
   }, 60 * 60 * 1000);
@@ -154,13 +156,20 @@ function createServer({ dataDir, adminUsers = [], piKey = '', siteDir = path.joi
     }
     if (req.method === 'POST' && route === '/api/pi') {
       if (!isPi(req)) return send(res, 401, { error: 'Wrong key' });
-      const sent = await body(req, res, 512 * 1024);
+      // Log rows, clips and the picture of the land together pass half a megabyte.
+      const sent = await body(req, res, 1024 * 1024);
       if (!sent) return undefined;
       const result = world.receive(sent);
       if (result.error) return send(res, 400, result);
       const wrong = town.fromPi(sent);
       if (wrong) return send(res, 400, { error: wrong });
+      pictures.receive(sent);
       return send(res, 200, { ...result, ...town.forPi() });
+    }
+    if (req.method === 'GET' && route === '/api/pictures') return send(res, 200, pictures.read());
+    if (req.method === 'GET' && route === '/api/clip') {
+      const clip = pictures.clip(new URL(req.url, 'http://x').searchParams.get('id') || '');
+      return clip ? send(res, 200, clip) : send(res, 404, { error: 'No such moment' });
     }
     if (req.method === 'GET' && route === '/api/me') {
       const me = accounts.idFromToken(token(req));
@@ -270,7 +279,7 @@ function createServer({ dataDir, adminUsers = [], piKey = '', siteDir = path.joi
     if (route.startsWith('/admin/')) return file(req, res, route.slice('/admin'.length), adminDir);
     return file(req, res, route);
   });
-  server.on('close', () => { clearInterval(hourly); accounts.close(); world.close(); shop.close(); town.close(); });
+  server.on('close', () => { clearInterval(hourly); accounts.close(); world.close(); shop.close(); town.close(); pictures.close(); });
   return server;
 }
 

@@ -594,6 +594,46 @@ function showWorld(world) {
   showOlder(world.next);
 }
 
+// The drawing is large, so it is fetched only when there is something to draw.
+const DOING = { stand: 'is standing', sleep: 'is sleeping', lie: 'is lying down', eat: 'is eating', walk: 'is walking', jog: 'is jogging', run: 'is running' };
+const MOMENT = { letter: 'She finds a letter', attack: 'She is attacked', catch: 'She tries to catch an animal' };
+
+function says(frame, at) {
+  $('view-said').textContent = `Gerda ${DOING[frame.doing] || `: ${frame.doing}`} · ${when(at)}. Drag the picture to turn.`;
+}
+
+async function showPictures({ snapshot, clips }) {
+  if (!snapshot && !clips.length) return;
+  $('view-part').hidden = false;
+  try {
+    const view = await import('./view.js');
+    view.attach($('view'));
+    const press = (chosen) => {
+      for (const other of $('moments').children) other.setAttribute('aria-pressed', other === chosen);
+    };
+    const choice = (label, run) => {
+      const made = button(label, async () => {
+        try { await run(); press(made); } catch (error) { $('view-said').textContent = error.message; }
+      });
+      $('moments').append(made);
+      return made;
+    };
+    const showStill = () => { view.still(snapshot); says(snapshot, snapshot.time); };
+    const latest = snapshot ? choice('Latest', showStill) : null;
+    for (const clip of clips) {
+      choice(`${MOMENT[clip.kind]} · ${when(clip.at)}`, async () => {
+        const full = await call(`/api/clip?id=${encodeURIComponent(clip.id)}`);
+        view.play(full, (frame) => says(frame, full.time));
+      });
+    }
+    if (latest) { showStill(); press(latest); } else $('view-said').textContent = 'Choose a moment.';
+  } catch (error) {
+    console.error(error);
+    $('view').hidden = true;
+    $('view-said').textContent = 'This browser cannot draw the picture.';
+  }
+}
+
 // A button under the log that fetches the next, older page.
 function showOlder(next) {
   if (!next) return;
@@ -615,6 +655,7 @@ function showOlder(next) {
 
 function start() {
   call('/api/world').then(showWorld).catch((error) => console.error(error));
+  call('/api/pictures').then(showPictures).catch((error) => console.error(error));
 
   for (const button of document.querySelectorAll('[data-sort]')) {
     button.addEventListener('click', () => {
