@@ -121,6 +121,9 @@ function openWorld(file) {
       };
     },
 
+    // Admin: for starting over after tests. Returns how many rows went.
+    clearLog() { return Number(db.prepare('DELETE FROM log').run().changes); },
+
     close() { db.close(); }
   };
 }

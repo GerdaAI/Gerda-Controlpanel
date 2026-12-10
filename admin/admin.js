@@ -155,6 +155,7 @@ function fillPlace(place) {
   $('place-name').value = place.name || '';
   $('place-position').value = `${place.lat}, ${place.lon}`;
   $('place-radius').value = place.radius || 20;
+  $('place-spots').value = place.spots || 5;
   $('place-name').focus();
 }
 
@@ -177,7 +178,7 @@ function action(label, onClick) {
 
 function showTown({ places, suggestions, letters, settings }) {
   $('places').replaceChildren(...places.map((p) => el('tr', {},
-    el('td', {}, p.name), el('td', {}, `${p.lat}, ${p.lon}`), el('td', {}, String(p.radius)),
+    el('td', {}, p.name), el('td', {}, `${p.lat}, ${p.lon}`), el('td', {}, String(p.radius)), el('td', {}, String(p.spots)),
     el('td', {}, el('div', { class: 'give' }, action('Change', () => fillPlace(p)), action('Remove', () => {
       if (window.confirm(`Remove ${p.name}? Letters already waiting there stay.`)) {
         changeTown('api/place/remove', { id: p.id }, 'place-message', `${p.name} is removed.`);
@@ -212,7 +213,7 @@ function showTown({ places, suggestions, letters, settings }) {
 $('place-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   const [lat, lon] = $('place-position').value.split(',').map((part) => (part.trim() ? Number(part) : NaN));
-  const place = { id: editingPlace, name: $('place-name').value, lat, lon, radius: Number($('place-radius').value) };
+  const place = { id: editingPlace, name: $('place-name').value, lat, lon, radius: Number($('place-radius').value), spots: Number($('place-spots').value) };
   if (await changeTown('api/place', place, 'place-message', `${place.name} is saved.`)) fillPlace(null);
 });
 $('place-cancel').addEventListener('click', () => fillPlace(null));
@@ -233,3 +234,13 @@ call('api/town').then(showTown).catch((error) => { $('letter-message').textConte
 
 call('api/accounts').then(({ accounts }) => show(accounts))
   .catch((error) => { $('message').textContent = error.message; });
+
+$('log-clear').addEventListener('click', async () => {
+  if (!window.confirm('Empty the whole log for good?')) return;
+  try {
+    const { removed } = await call('api/log/clear', {});
+    $('log-message').textContent = `The log is empty. ${removed} ${removed === 1 ? 'row' : 'rows'} removed.`;
+  } catch (error) {
+    $('log-message').textContent = error.message;
+  }
+});

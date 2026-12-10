@@ -227,11 +227,19 @@ const capital = (word) => word[0].toUpperCase() + word.slice(1);
 
 const stallCard = (s) => el('article', { class: 'perg', lang: 'en' },
   el('h3', {}, s.mine ? 'Your stall' : `${s.owner}'s stall`),
-  el('div', { class: 'muted' }, `${s.place} · ${WORLD_LEVELS[s.level - 1]}`),
+  el('div', { class: 'muted' }, `${s.place}, spot ${s.spot} · ${WORLD_LEVELS[s.level - 1]}`),
   el('div', {}, `Table: ${s.table}`),
   el('div', {}, `Roof: ${s.roof}`),
   el('div', {}, `Cloth: ${s.cloth}`),
   el('div', {}, `Ornament: ${s.ornament}`));
+
+let stallPlaces = [];
+function showSpots(chosen) {
+  const place = stallPlaces.find((p) => String(p.id) === $('stall-place').value);
+  const free = place ? place.free : [];
+  options('stall-spot', [['', place && !free.length ? 'All spots are taken' : 'Choose…'], ...free.map((n) => [n, `Spot ${n}`])]);
+  if (chosen !== undefined) $('stall-spot').value = String(chosen);
+}
 
 async function loadStalls() {
   const { parts, places, mine, stalls } = await call('/api/stalls');
@@ -241,17 +249,21 @@ async function loadStalls() {
   };
   $('stall-form').hidden = !signedIn;
   if (!signedIn) $('stall-form').reset();
+  stallPlaces = places;
   choose('stall-place', places.map((p) => [p.id, p.name]), mine?.place);
+  showSpots(mine?.spot);
   for (const part of STALL_FIELDS) choose(`stall-${part}`, parts[part].map((value) => [value, capital(value)]), mine?.[part]);
   $('stall-list').replaceChildren(...stalls.map(stallCard));
 }
 
 function setUpStall() {
+  $('stall-place').addEventListener('change', () => showSpots());
   $('stall-form').addEventListener('submit', async (event) => {
     event.preventDefault();
-    const body = { place: Number($('stall-place').value) };
+    const body = { place: Number($('stall-place').value), spot: Number($('stall-spot').value) };
     for (const part of STALL_FIELDS) body[part] = $(`stall-${part}`).value;
-    if (await act('stall-saved', '/api/stall', body, () => 'Saved.')) loadStalls().catch(console.error);
+    await act('stall-saved', '/api/stall', body, () => 'Saved.');
+    loadStalls().catch(console.error);
   });
 }
 

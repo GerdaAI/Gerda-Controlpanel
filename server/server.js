@@ -93,6 +93,11 @@ function createServer({ dataDir, adminUsers = [], piKey = '', siteDir = path.joi
     const data = await body(req, res);
     if (!data) return undefined;
     const { id, coins, level } = data;
+    if (route === '/admin/api/log/clear') {
+      const removed = world.clearLog();
+      console.log(`admin ${req.headers['remote-user']}: ${route} ${removed} rows`);
+      return send(res, 200, { removed });
+    }
     const townData = () => ({ ...town.admin() });
     const townChanges = {
       '/admin/api/place': () => town.savePlace(data),

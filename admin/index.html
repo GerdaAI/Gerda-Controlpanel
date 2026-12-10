@@ -42,6 +42,7 @@
         <label>Name <input id="place-name" maxlength="40" required></label>
         <label>Coordinates <input id="place-position" placeholder="55.7040, 13.1936" required></label>
         <label>Gerda senses letters within (metres) <input id="place-radius" type="number" min="1" max="1000" value="20" required></label>
+        <label>Stall spots <input id="place-spots" type="number" min="1" max="100" value="5" required></label>
         <div class="give">
           <button type="submit" class="action">Save</button>
           <button type="button" class="action" id="place-cancel" hidden>Cancel</button>
@@ -50,7 +51,7 @@
       <div id="suggestions"></div>
       <div class="scroll">
         <table>
-          <thead><tr><th>Place</th><th>Coordinates</th><th>Metres</th><th></th></tr></thead>
+          <thead><tr><th>Place</th><th>Coordinates</th><th>Metres</th><th>Spots</th><th></th></tr></thead>
           <tbody id="places"></tbody>
         </table>
       </div>
@@ -77,6 +78,12 @@
           <tbody id="letters"></tbody>
         </table>
       </div>
+    </section>
+    <section class="perg">
+      <h2>Gerda's log</h2>
+      <div id="log-message" role="status"></div>
+      <div class="muted">Removes everything she has said and done from the public site. It cannot be undone.</div>
+      <div class="give"><button type="button" class="action" id="log-clear">Empty the log</button></div>
     </section>
     <section class="perg">
       <h2>Citizens</h2>

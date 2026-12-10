@@ -30,7 +30,7 @@ vilket `reverse_proxy` gör.
 
 ## Adminsidan
 
-Finns på `/admin/`. Där kan man ge mynt, ändra världsnivå och ta bort konton.
+Finns på `/admin/`. Där kan man ge mynt, ändra världsnivå, ta bort konton och rensa Gerdas logg.
 
 - Caddy måste skicka **allt** under `/admin` genom Authelia och kopiera headern `Remote-User`:
 
@@ -116,10 +116,10 @@ Reglerna finns i `server/town.js`.
 
 ## Stånden
 
-Medlemmen väljer plats (bland platserna på adminsidan), bord, tak, tygfärg och prydnad. Allt väljs ur listor (`STALL_PARTS` i `server/town.js`). Svaret på `POST /api/pi` har även `stalls`:
+Medlemmen väljer plats (bland platserna på adminsidan), en ledig ståndplats (antal per plats ställs in i admin, 5 förvalt), bord, tak, tygfärg och prydnad. Allt väljs ur listor (`STALL_PARTS` i `server/town.js`). Svaret på `POST /api/pi` har även `stalls`:
 
 ```json
-[ { "id": 3, "placeId": 2, "owner": "...", "level": 1, "table": "wood", "roof": "straw", "cloth": "red", "ornament": "lantern" } ]
+[ { "id": 3, "placeId": 2, "spot": 1, "owner": "...", "level": 1, "table": "wood", "roof": "straw", "cloth": "red", "ornament": "lantern" } ]
 ```
 
 ## Köra lokalt (Node 24)

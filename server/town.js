@@ -8,6 +8,8 @@ const MONTH = 30 * DAY;
 const OFFER_DAYS = 3;
 const LETTER_MAX = 500;
 const OWNER_LEVEL = 11;
+// Stalls there is room for at a place until the owner says otherwise.
+const SPOTS = 5;
 // Points needed for world level 1 to 10.
 const THRESHOLDS = [0, 10, 25, 50, 80, 120, 170, 230, 300, 400];
 const POINTS = { visit: 1, letter: 2, gift: 3 };
@@ -96,6 +98,16 @@ function migrate(db) {
       desk TEXT NOT NULL, roof TEXT NOT NULL, cloth TEXT NOT NULL, ornament TEXT NOT NULL
     );
   `);
+  addColumn(db, 'places', 'spots', `INTEGER NOT NULL DEFAULT ${SPOTS}`);
+  // Stalls made before there were spots get the first free one at their place.
+  if (addColumn(db, 'stalls', 'spot', 'INTEGER')) {
+    const next = new Map();
+    for (const { account_id: id, place_id: at } of db.prepare('SELECT account_id, place_id FROM stalls ORDER BY account_id').all()) {
+      next.set(at, (next.get(at) || 0) + 1);
+      if (next.get(at) <= SPOTS) db.prepare('UPDATE stalls SET spot = ? WHERE account_id = ?').run(next.get(at), id);
+    }
+  }
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS stall_spot ON stalls (place_id, spot)');
   // The two places to begin with. Added once, so removing them is final.
   if (!db.prepare("SELECT 1 FROM settings WHERE key = 'seeded'").get()) {
     const add = db.prepare('INSERT INTO places (name, lat, lon) VALUES (?, ?, ?)');
@@ -230,7 +242,7 @@ function openTown(file) {
   // A stall at a removed place is not shown until its owner chooses a new one.
   const stallRows = () => all(`SELECT s.*, p.name AS place, a.display_name AS owner, a.world_level AS level
     FROM stalls s JOIN places p ON p.id = s.place_id AND p.removed = 0 JOIN accounts a ON a.id = s.account_id
-    ORDER BY a.display_name`);
+    WHERE s.spot IS NOT NULL ORDER BY a.display_name`);
   const looks = (s) => ({ table: s.desk, roof: s.roof, cloth: s.cloth, ornament: s.ornament });
 
   return {
@@ -323,23 +335,42 @@ function openTown(file) {
     stalls(viewer) {
       const rows = stallRows();
       const mine = rows.find((s) => s.account_id === viewer);
+      // Free spots, counting the viewer's own as free so it can be kept.
+      const free = ({ id, spots }) => {
+        const taken = new Set(rows.filter((s) => s.place_id === id && s !== mine).map((s) => s.spot));
+        const own = mine?.place_id === id ? mine.spot : 0;
+        return Array.from({ length: Math.max(spots, own) }, (_, i) => i + 1)
+          .filter((n) => !taken.has(n) && (n <= spots || n === own));
+      };
       return {
         parts: STALL_PARTS,
-        places: all('SELECT id, name FROM places WHERE removed = 0 ORDER BY name'),
-        mine: mine ? { place: mine.place_id, ...looks(mine) } : null,
-        stalls: rows.map((s) => ({ owner: s.owner, level: s.level, place: s.place, mine: s === mine, ...looks(s) }))
+        places: all('SELECT id, name, spots FROM places WHERE removed = 0 ORDER BY name')
+          .map((p) => ({ id: p.id, name: p.name, free: free(p) })),
+        mine: mine ? { place: mine.place_id, spot: mine.spot, ...looks(mine) } : null,
+        stalls: rows.map((s) => ({ owner: s.owner, level: s.level, place: s.place, spot: s.spot, mine: s === mine, ...looks(s) }))
       };
     },
 
     saveStall(owner, data) {
-      if (!place(data.place)) return { error: 'Choose a place.' };
       for (const [part, allowed] of Object.entries(STALL_PARTS)) {
         if (!allowed.includes(data[part])) return { error: `Choose ${part === 'cloth' ? 'a colour' : `a ${part}`}.` };
       }
-      run(`INSERT INTO stalls VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (account_id) DO UPDATE SET place_id = excluded.place_id,
-        desk = excluded.desk, roof = excluded.roof, cloth = excluded.cloth, ornament = excluded.ornament`,
-      owner, data.place, data.table, data.roof, data.cloth, data.ornament);
-      return { ok: true };
+      return atomic(() => {
+        const at = place(data.place);
+        if (!at) return { error: 'Choose a place.' };
+        const own = get('SELECT place_id, spot FROM stalls WHERE account_id = ?', owner);
+        // A spot you already have stays yours, even if the place now has room for fewer.
+        const keeping = own?.place_id === at.id && own.spot === data.spot;
+        if (!keeping && !whole(data.spot, 1, at.spots)) return { error: 'Choose a spot.' };
+        if (get('SELECT 1 FROM stalls WHERE place_id = ? AND spot = ? AND account_id <> ?', at.id, data.spot, owner)) {
+          return { error: 'That spot is taken. Choose another.' };
+        }
+        run(`INSERT INTO stalls (account_id, place_id, spot, desk, roof, cloth, ornament) VALUES (?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT (account_id) DO UPDATE SET place_id = excluded.place_id, spot = excluded.spot,
+          desk = excluded.desk, roof = excluded.roof, cloth = excluded.cloth, ornament = excluded.ornament`,
+        owner, at.id, data.spot, data.table, data.roof, data.cloth, data.ornament);
+        return undefined;
+      });
     },
 
     /* The square */
@@ -472,7 +503,7 @@ function openTown(file) {
           id: l.id, placeId: l.place_id, text: l.text, from: l.from_name, level: l.from_level, secret: Boolean(l.secret),
           gift: l.gift ? { name: l.gift, description: l.gift_description, movements: JSON.parse(l.gift_movements) } : null
         })),
-        stalls: stallRows().map((s) => ({ id: s.account_id, placeId: s.place_id, owner: s.owner, level: s.level, ...looks(s) }))
+        stalls: stallRows().map((s) => ({ id: s.account_id, placeId: s.place_id, spot: s.spot, owner: s.owner, level: s.level, ...looks(s) }))
       };
     },
 
@@ -493,7 +524,7 @@ function openTown(file) {
 
     admin(now = Date.now()) {
       return {
-        places: all('SELECT id, name, lat, lon, radius FROM places WHERE removed = 0 ORDER BY name'),
+        places: all('SELECT id, name, lat, lon, radius, spots FROM places WHERE removed = 0 ORDER BY name'),
         suggestions: setting('suggestions', []),
         letters: all(`${LETTERS} WHERE l.removed = 0 ORDER BY l.sent_at DESC LIMIT 200`)
           .map((l) => ({ ...view(l), secret: Boolean(l.secret) })),
@@ -504,15 +535,17 @@ function openTown(file) {
     // Adds a place, or changes the one with this id.
     savePlace(data) {
       const name = text(data.name, 40);
-      const { lat, lon, radius, id } = data;
+      const { lat, lon, radius, id, spots } = data;
       if (!name) return { error: 'Name: 1 to 40 characters' };
       if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return { error: 'Coordinates like 55.7040, 13.1936' };
       if (!whole(radius, 1, 1000)) return { error: 'Distance: 1 to 1000 metres' };
+      if (spots !== undefined && !whole(spots, 1, 100)) return { error: 'Stall spots: 1 to 100' };
       if (id === null || id === undefined) {
-        run('INSERT INTO places (name, lat, lon, radius) VALUES (?, ?, ?, ?)', name, lat, lon, radius);
+        run('INSERT INTO places (name, lat, lon, radius, spots) VALUES (?, ?, ?, ?, ?)', name, lat, lon, radius, spots ?? SPOTS);
         return { ok: true };
       }
-      const done = run('UPDATE places SET name = ?, lat = ?, lon = ?, radius = ? WHERE id = ? AND removed = 0', name, lat, lon, radius, id);
+      const done = run('UPDATE places SET name = ?, lat = ?, lon = ?, radius = ?, spots = coalesce(?, spots) WHERE id = ? AND removed = 0',
+        name, lat, lon, radius, spots ?? null, id);
       return done.changes ? { ok: true } : { error: 'No such place' };
     },
 
