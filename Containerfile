@@ -2,6 +2,7 @@ FROM docker.io/library/node:24-alpine
 WORKDIR /app
 COPY server server
 COPY site site
+COPY admin admin
 # The database lives here. Mount a volume on it.
 RUN mkdir /data && chown node:node /data
 VOLUME /data

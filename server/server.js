@@ -16,7 +16,8 @@ const HEADERS = {
 const NEW_ACCOUNTS_PER_HOUR = 5;
 const COOKIE = 'gerda_session';
 
-function createServer({ dataDir, siteDir = path.join(__dirname, '..', 'site') }) {
+function createServer({ dataDir, adminUsers = [], siteDir = path.join(__dirname, '..', 'site') }) {
+  const adminDir = path.join(__dirname, '..', 'admin');
   fs.mkdirSync(dataDir, { recursive: true });
   const accounts = openAccounts(path.join(dataDir, 'gerda.db'));
   const created = new Map(); // address -> times of new accounts, kept in memory
@@ -54,28 +55,65 @@ function createServer({ dataDir, siteDir = path.join(__dirname, '..', 'site') })
     return body;
   }
 
+  // Reads a JSON body, or answers the request and returns null.
+  async function body(req, res) {
+    // A form on another site cannot send this content type, so this blocks forged requests.
+    if (!String(req.headers['content-type']).startsWith('application/json')) {
+      send(res, 415, { error: 'JSON only' });
+      return null;
+    }
+    try { return await readJson(req); } catch { send(res, 400, { error: 'Bad request' }); return null; }
+  }
+
+  // Authelia (through Caddy) sets Remote-User. The name must also be listed in ADMIN_USERS,
+  // so the admin page is closed until that is set.
+  const isAdmin = (req) => adminUsers.includes(req.headers['remote-user']);
+
+  async function adminApi(req, res, route) {
+    if (!isAdmin(req)) return send(res, 403, { error: `Not an admin: ${req.headers['remote-user'] || 'no user from Authelia'}` });
+    if (req.method === 'GET' && route === '/admin/api/accounts') return send(res, 200, { accounts: accounts.list() });
+    if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
+    const data = await body(req, res);
+    if (!data) return undefined;
+    const { id, coins, level } = data;
+    const whole = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
+    if (!whole(id, 1, Number.MAX_SAFE_INTEGER)) return send(res, 400, { error: 'Bad account' });
+
+    let found;
+    if (route === '/admin/api/coins') {
+      if (!whole(coins, -1000, 1000) || coins === 0) return send(res, 400, { error: 'Coins: -1000 to 1000, not 0' });
+      found = accounts.addCoins(id, coins);
+    } else if (route === '/admin/api/level') {
+      if (!whole(level, 1, 11)) return send(res, 400, { error: 'Level: 1 to 11' });
+      found = accounts.setWorldLevel(id, level);
+    } else if (route === '/admin/api/delete') {
+      found = accounts.remove(id);
+    } else {
+      return send(res, 404, { error: 'Not found' });
+    }
+    if (!found) return send(res, 404, { error: 'No such account' });
+    console.log(`admin ${req.headers['remote-user']}: ${route} account ${id}`);
+    return send(res, 200, { accounts: accounts.list() });
+  }
+
   async function api(req, res, route) {
     if (req.method === 'GET' && route === '/api/me') {
       return send(res, 200, { account: accounts.fromToken(token(req)) });
     }
     if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
-    // A form on another site cannot send this content type, so this blocks forged requests.
-    if (!String(req.headers['content-type']).startsWith('application/json')) {
-      return send(res, 415, { error: 'JSON only' });
-    }
-    let body;
-    try { body = await readJson(req); } catch { return send(res, 400, { error: 'Bad request' }); }
+    const data = await body(req, res);
+    if (!data) return undefined;
 
     const signedIn = (result) => send(res, 200, { account: result.account, pin: result.pin },
       { 'Set-Cookie': cookie(req, result.token, 31536000) });
 
     if (route === '/api/accounts') {
-      if (!accounts.languages.includes(body.language)) return send(res, 400, { error: 'Unknown language' });
+      if (!accounts.languages.includes(data.language)) return send(res, 400, { error: 'Unknown language' });
       if (tooMany(address(req))) return send(res, 429, { error: 'Too many new names from here. Try again in an hour.' });
-      return signedIn(accounts.create(body.language));
+      return signedIn(accounts.create(data.language));
     }
     if (route === '/api/login') {
-      const result = accounts.login(String(body.name || ''), String(body.pin || ''));
+      const result = accounts.login(String(data.name || ''), String(data.pin || ''));
       if (!result) return send(res, 401, { error: 'Wrong name or PIN.' });
       if (result.locked) return send(res, 429, { error: 'Too many wrong tries. Wait 15 minutes.' });
       return signedIn(result);
@@ -87,13 +125,13 @@ function createServer({ dataDir, siteDir = path.join(__dirname, '..', 'site') })
     return send(res, 404, { error: 'Not found' });
   }
 
-  function file(req, res, route) {
+  function file(req, res, route, root = siteDir) {
     const notFound = () => { res.writeHead(404, HEADERS); res.end('Not found'); };
     if (req.method !== 'GET' && req.method !== 'HEAD') return notFound();
     let name;
     try { name = decodeURIComponent(route === '/' ? '/index.html' : route); } catch { return notFound(); }
-    const full = path.join(siteDir, path.normalize(name));
-    if (!full.startsWith(siteDir + path.sep) || !TYPES[path.extname(full)]) return notFound();
+    const full = path.join(root, path.normalize(name));
+    if (!full.startsWith(root + path.sep) || !TYPES[path.extname(full)]) return notFound();
     return fs.readFile(full, (error, content) => {
       if (error) return notFound();
       res.writeHead(200, { ...HEADERS, 'Content-Type': TYPES[path.extname(full)], 'Cache-Control': 'no-cache' });
@@ -103,18 +141,25 @@ function createServer({ dataDir, siteDir = path.join(__dirname, '..', 'site') })
 
   const server = http.createServer((req, res) => {
     const route = req.url.split('?')[0];
-    if (!route.startsWith('/api/')) return file(req, res, route);
-    return api(req, res, route).catch((error) => {
+    const failed = (error) => {
       console.error(error);
       if (!res.headersSent) send(res, 500, { error: 'Something went wrong' });
-    });
+    };
+    if (route.startsWith('/api/')) return api(req, res, route).catch(failed);
+    if (route.startsWith('/admin/api/')) return adminApi(req, res, route).catch(failed);
+    if (route === '/admin') { res.writeHead(308, { ...HEADERS, Location: '/admin/' }); return res.end(); }
+    if (route.startsWith('/admin/')) return file(req, res, route.slice('/admin'.length), adminDir);
+    return file(req, res, route);
   });
   server.on('close', () => accounts.close());
   return server;
 }
 
 if (require.main === module) {
-  const server = createServer({ dataDir: process.env.DATA_DIR || path.join(__dirname, '..', 'data') });
+  const server = createServer({
+    dataDir: process.env.DATA_DIR || path.join(__dirname, '..', 'data'),
+    adminUsers: (process.env.ADMIN_USERS || '').split(',').map((user) => user.trim()).filter(Boolean)
+  });
   const port = Number(process.env.PORT || 8080);
   server.listen(port, () => console.log(`Gerda listens on ${port}`));
   for (const signal of ['SIGTERM', 'SIGINT']) {

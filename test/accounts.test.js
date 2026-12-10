@@ -60,3 +60,34 @@ test('web server: files, API and limits', async () => {
     server.closeAllConnections();
   }
 });
+
+test('admin is closed without a listed Authelia user, and can manage accounts', async () => {
+  const server = createServer({ dataDir: tmp(), adminUsers: ['owner'] });
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  const url = `http://127.0.0.1:${server.address().port}`;
+  const post = (route, body, user = 'owner') => fetch(url + route, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'Remote-User': user }, body: JSON.stringify(body)
+  });
+  const list = (headers) => fetch(`${url}/admin/api/accounts`, { headers });
+  try {
+    assert.equal((await list({})).status, 403);
+    assert.equal((await list({ 'Remote-User': 'someone' })).status, 403);
+    await post('/api/accounts', { language: 'sv' });
+    const [{ id }] = (await (await list({ 'Remote-User': 'owner' })).json()).accounts;
+
+    assert.equal((await post('/admin/api/coins', { id, coins: 5 }, 'someone')).status, 403);
+    assert.equal((await post('/admin/api/coins', { id, coins: 5 })).status, 200);
+    assert.equal((await post('/admin/api/coins', { id, coins: -50 })).status, 200);
+    assert.equal((await post('/admin/api/level', { id, level: 12 })).status, 400);
+    const after = await (await post('/admin/api/level', { id, level: 11 })).json();
+    assert.equal(after.accounts[0].coins, 0);
+    assert.equal(after.accounts[0].worldLevel, 11);
+    assert.deepEqual((await (await post('/admin/api/delete', { id })).json()).accounts, []);
+
+    assert.equal((await fetch(`${url}/admin/`)).status, 200);
+    assert.equal((await fetch(`${url}/admin/..%2fserver%2fserver.js`)).status, 404);
+  } finally {
+    server.close();
+    server.closeAllConnections();
+  }
+});

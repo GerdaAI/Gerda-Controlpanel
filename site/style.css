@@ -124,3 +124,6 @@ th, td { padding: 4px 8px; border-bottom: 1px solid #C6B9A6; }
 .account form { display: flex; flex-direction: column; gap: 6px; flex: 1 1 260px; }
 #account-error { flex-basis: 100%; color: #69353F; font-weight: 700; }
 .action:disabled { opacity: .5; cursor: default; }
+.scroll { overflow-x: auto; }
+.give { display: flex; gap: 6px; justify-content: flex-end; }
+.give input { width: 6em; }
