@@ -40,6 +40,8 @@ h2::after { content: "\2766"; display: block; font-size: 16px; line-height: 1.2;
 .account strong { font-size: 20px; }
 .label { color: #4E5859; font-size: 14px; }
 .grow { flex: 1 1 240px; }
+.name { display: flex; align-items: center; gap: 6px; min-height: 32px; padding: 0; border: 0; background: none; color: #69353F; }
+.name strong { text-decoration: underline; text-underline-offset: 4px; }
 .quote { font-style: italic; color: #4E5859; }
 .shield-right { margin-left: auto; }
 

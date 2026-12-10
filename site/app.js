@@ -219,7 +219,7 @@ function listingCard(l) {
 async function loadSquare() {
   const { listings } = await call('/api/square');
   $('listings').replaceChildren(...(listings.length ? listings.map(listingCard)
-    : [el('p', { class: 'note' }, "No members' stalls right now.")]));
+    : [el('p', { class: 'note' }, "Members have nothing for sale right now.")]));
 }
 
 const STALL_FIELDS = ['table', 'roof', 'cloth', 'ornament'];
@@ -258,6 +258,7 @@ async function loadStalls() {
 
 function setUpStall() {
   $('stall-place').addEventListener('change', () => showSpots());
+  $('me-page').addEventListener('click', () => showTab('you'));
   $('stall-form').addEventListener('submit', async (event) => {
     event.preventDefault();
     const body = { place: Number($('stall-place').value), spot: Number($('stall-spot').value) };
@@ -375,6 +376,8 @@ function showAccount(me) {
   $('account').hidden = !me;
   $('visitor').hidden = Boolean(me);
   if (!me) {
+    // The page behind the name belongs to whoever is signed in.
+    if (!document.querySelector('[data-tab="you"]').hidden) showTab('now');
     $('welcome').hidden = true;
     $('signature').textContent = 'sign in to send a letter';
     refresh();

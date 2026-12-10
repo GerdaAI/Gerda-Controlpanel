@@ -14,7 +14,8 @@
 </header>
 
 <aside class="perg account" id="account" aria-label="Your account" hidden>
-  <div><div class="label">Signed in as</div><strong id="me-name"></strong></div>
+  <div><div class="label">Signed in as</div><button type="button" class="name" id="me-page" title="Your page"><strong id="me-name"></strong>
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/></svg></button></div>
   <div><div class="label">Your purse</div><strong id="me-coins"></strong></div>
   <div class="grow">
     <div class="label">Your standing with Gerda · step <span id="me-step"></span> of 6</div>
@@ -81,24 +82,6 @@
 <div data-tab="stall" hidden>
   <p class="perg">Gerda has no stall yet.</p>
   <div class="cards" id="stalls">
-    <form class="perg" id="stall-form" hidden>
-      <h2>Your stall</h2>
-      <div class="muted">It appears on the square once you have chosen everything. Gerda sees it if she comes by.</div>
-      <label for="stall-place">Where it stands</label>
-      <select id="stall-place" required></select>
-      <label for="stall-spot">Spot</label>
-      <select id="stall-spot" required></select>
-      <label for="stall-table">Table</label>
-      <select id="stall-table" required></select>
-      <label for="stall-roof">Roof</label>
-      <select id="stall-roof" required></select>
-      <label for="stall-cloth">Colour of the cloth</label>
-      <select id="stall-cloth" required></select>
-      <label for="stall-ornament">Ornament</label>
-      <select id="stall-ornament" required></select>
-      <button type="submit" class="action">Save your stall</button>
-      <div role="status" id="stall-saved"></div>
-    </form>
     <form class="perg" id="sell-form" hidden>
       <h2>Sell something</h2>
       <label for="sell-item">From your backpack</label>
@@ -117,6 +100,27 @@
   <p class="note">Only members can shop here.</p>
   <div class="cards" id="shop"></div>
   <div role="status" class="note" id="shop-status"></div>
+</div>
+
+<div data-tab="you" hidden>
+    <form class="perg form" id="stall-form" hidden>
+      <h2>Your stall</h2>
+      <div class="muted">It appears on the square once you have chosen everything. Gerda sees it if she comes by.</div>
+      <label for="stall-place">Where it stands</label>
+      <select id="stall-place" required></select>
+      <label for="stall-spot">Spot</label>
+      <select id="stall-spot" required></select>
+      <label for="stall-table">Table</label>
+      <select id="stall-table" required></select>
+      <label for="stall-roof">Roof</label>
+      <select id="stall-roof" required></select>
+      <label for="stall-cloth">Colour of the cloth</label>
+      <select id="stall-cloth" required></select>
+      <label for="stall-ornament">Ornament</label>
+      <select id="stall-ornament" required></select>
+      <button type="submit" class="action">Save your stall</button>
+      <div role="status" id="stall-saved"></div>
+    </form>
 </div>
 
 <section data-tab="bag" class="perg form" hidden>
