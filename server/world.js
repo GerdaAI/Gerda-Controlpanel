@@ -27,6 +27,17 @@ function longing({ id, kind, text, progress }) {
   return kind === 'practice' && percent(progress) ? { id, kind, text, progress } : null;
 }
 
+// One row per real day and level: how often the language model was asked, and the tokens in and out.
+function usage(list) {
+  if (!Array.isArray(list) || list.length > MAX_ENTRIES) return null;
+  const count = (value) => Number.isSafeInteger(value) && value >= 0;
+  const day = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
+  const clean = list.map((row) => (row && day(row.date) && ['everyday', 'deep'].includes(row.level)
+    && count(row.asks) && count(row.in) && count(row.out)
+    ? { date: row.date, level: row.level, asks: row.asks, in: row.in, out: row.out } : null));
+  return clean.includes(null) ? null : clean;
+}
+
 // Returns the cleaned data, or a string that says what is wrong.
 function check(data, now) {
   const { meters, log = [] } = data;
@@ -49,7 +60,9 @@ function check(data, now) {
   if (wants === null) return `wants must be at most ${MAX_WISHES} of { id, text, strength 0 to 100 }, each id once`;
   const longings = data.longings === undefined ? undefined : wishes(data.longings, longing);
   if (longings === null) return `longings must be at most ${MAX_WISHES} of { id, kind "save" or "practice", text; progress 0 to 100 for practice }, each id once`;
-  return { meters, entries, wants, longings };
+  const tokens = data.tokens === undefined ? [] : usage(data.tokens);
+  if (tokens === null) return `tokens must be at most ${MAX_ENTRIES} of { date "2026-12-10", level "everyday" or "deep", asks, in, out as whole numbers }`;
+  return { meters, entries, wants, longings, tokens };
 }
 
 function openWorld(file) {
@@ -64,6 +77,10 @@ function openWorld(file) {
       why TEXT NOT NULL,
       UNIQUE (at, did, said)
     );
+    CREATE TABLE IF NOT EXISTS tokens (
+      date TEXT NOT NULL, level TEXT NOT NULL, asks INTEGER NOT NULL, asked INTEGER NOT NULL, answered INTEGER NOT NULL,
+      PRIMARY KEY (date, level)
+    );
     CREATE TABLE IF NOT EXISTS world (
       id INTEGER PRIMARY KEY CHECK (id = 1),
       meters TEXT,
@@ -77,6 +94,9 @@ function openWorld(file) {
   }
   // OR IGNORE: if the Pi sends the same batch twice, nothing is doubled.
   const add = db.prepare('INSERT OR IGNORE INTO log (at, did, said, why) VALUES (?, ?, ?, ?)');
+  const count = db.prepare(`INSERT INTO tokens VALUES (?, ?, ?, ?, ?) ON CONFLICT (date, level)
+    DO UPDATE SET asks = excluded.asks, asked = excluded.asked, answered = excluded.answered`);
+  const counted = db.prepare('SELECT date, level, asks, asked AS "in", answered AS "out" FROM tokens ORDER BY date DESC, level DESC');
   const prune = db.prepare('DELETE FROM log WHERE at < ?');
   const touch = db.prepare(`INSERT INTO world (id, meters, wants, longings, updated_at) VALUES (1, ?, ?, ?, ?)
     ON CONFLICT (id) DO UPDATE SET meters = coalesce(excluded.meters, meters), wants = coalesce(excluded.wants, wants),
@@ -92,6 +112,7 @@ function openWorld(file) {
       db.exec('BEGIN');
       try {
         for (const e of clean.entries) add.run(e.at, e.did, e.said, e.why);
+        for (const t of clean.tokens) count.run(t.date, t.level, t.asks, t.in, t.out);
         prune.run(now - KEEP_MS);
         const json = (value) => (value ? JSON.stringify(value) : null);
         touch.run(json(clean.meters), json(clean.wants), json(clean.longings), now);
@@ -116,6 +137,7 @@ function openWorld(file) {
         meters: row?.meters ? JSON.parse(row.meters) : null,
         wants: JSON.parse(row?.wants || '[]').sort((a, b) => b.strength - a.strength),
         longings: JSON.parse(row?.longings || '[]'),
+        tokens: counted.all().map((t) => ({ ...t })),
         log: page.map((e) => ({ at: e.at, did: e.did, said: e.said, why: e.why })),
         next: rows.length > PAGE ? `${last.at}.${last.id}` : null
       };

@@ -468,9 +468,29 @@ function showWishes({ wants = [], longings = [] }) {
   $('wants').replaceChildren(...wants.map((w) => el('li', { lang: 'en' }, w.text)));
 }
 
+const amount = (n) => n.toLocaleString('en-GB');
+const plural = (n, word) => `${amount(n)} ${word}${n === 1 ? '' : 's'}`;
+const LEVELS = { everyday: 'Everyday things', deep: 'Harder things' };
+
+// One entry per real day, newest first, with everyday and harder questions apart.
+function showTokens(rows = []) {
+  if (!rows.length) return;
+  const days = new Map();
+  for (const row of rows) days.set(row.date, [...(days.get(row.date) || []), row]);
+  $('tokens').replaceChildren(...[...days].map(([date, list]) => {
+    const sum = (key) => list.reduce((total, row) => total + row[key], 0);
+    return el('article', { class: 'entry' },
+      el('strong', {}, new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })),
+      el('div', {}, `${plural(sum('asks'), 'question')} · ${plural(sum('in') + sum('out'), 'token')}`),
+      ...list.map((row) => el('div', { class: 'muted' },
+        `${LEVELS[row.level]}: ${plural(row.asks, 'question')}, ${amount(row.in)} tokens asking, ${amount(row.out)} answering`)));
+  }));
+}
+
 function showWorld(world) {
   if (!world.updatedAt) return;
   showWishes(world);
+  showTokens(world.tokens);
   const latest = world.log[0];
   $('now-thought').textContent = latest?.said ? `"${latest.said}"` : '';
   $('now-why').textContent = latest

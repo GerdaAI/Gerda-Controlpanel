@@ -83,3 +83,18 @@ test('the Pi sends wants and longings; a sent list replaces the old one', async 
     ]) assert.equal((await server.post(bad)).status, 400);
   } finally { server.stop(); }
 });
+
+test('tokens: one row per day and level, a new one replaces the old', async () => {
+  const server = await start(KEY);
+  try {
+    const row = { date: '2026-12-10', level: 'everyday', asks: 3, in: 639, out: 147 };
+    const deep = { ...row, level: 'deep', asks: 1 };
+    assert.equal((await server.post({ tokens: [row, deep] })).status, 200);
+    assert.equal((await server.post({ tokens: [{ ...row, asks: 5 }] })).status, 200);
+    assert.equal((await server.post({})).status, 200);
+    assert.deepEqual((await server.read()).tokens, [{ ...row, asks: 5 }, deep]);
+    for (const bad of [{ level: 'x' }, { date: '10/12' }, { asks: -1 }, { in: 1.5 }]) {
+      assert.equal((await server.post({ tokens: [{ ...row, ...bad }] })).status, 400);
+    }
+  } finally { server.stop(); }
+});

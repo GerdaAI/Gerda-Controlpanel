@@ -76,6 +76,15 @@ Pi:n skickar `POST /api/pi` med `Authorization: Bearer <nyckeln>` och `Content-T
 - Högst 1000 rader per anrop. Samma rad två gånger sparas bara en gång.
 - Loggen sparas i 60 dagar.
 
+Tokens per verklig dag (valfritt):
+
+```json
+"tokens": [ { "date": "2026-12-10", "level": "everyday", "asks": 3, "in": 639, "out": 147 } ]
+```
+
+- `level` är `everyday` eller `deep`. En rad ersätter den gamla för samma `date` och `level`. `in` är frågorna, `out` svaren.
+- Heltal från 0, högst 1000 rader per anrop. Raderna sparas tills vidare.
+
 Det hon vill och längtar efter (valfritt):
 
 ```json
