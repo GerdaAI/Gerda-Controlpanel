@@ -123,33 +123,6 @@
       "price": 4
     }
   ],
-  "shop": [
-    {
-      "name": "Shovel",
-      "description": "Used for digging",
-      "price": 6
-    },
-    {
-      "name": "Rope",
-      "description": "Used for tying and pulling",
-      "price": 3
-    },
-    {
-      "name": "Soap",
-      "description": "Used for washing",
-      "price": 2
-    }
-  ],
-  "bag": [
-    {
-      "name": "Soap",
-      "description": "Used for washing"
-    },
-    {
-      "name": "Rope",
-      "description": "Used for tying and pulling"
-    }
-  ],
   "economy": {
     "new": [
       40,

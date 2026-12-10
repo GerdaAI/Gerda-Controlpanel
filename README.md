@@ -76,6 +76,19 @@ Pi:n skickar `POST /api/pi` med `Authorization: Bearer <nyckeln>` och `Content-T
 - Högst 1000 rader per anrop. Samma rad två gånger sparas bara en gång.
 - Loggen sparas i 60 dagar.
 
+## Butiken
+
+Saker skapas på adminsidan: namn, beskrivning, grundpris, antal och en eller flera rörelser.
+
+- Priset går upp 1 mynt för var 3:e såld sak (av samma sort) de senaste 24 timmarna, högst till det dubbla.
+- En slutsåld sak syns inte i butiken förrän antalet fylls på.
+- Besökare ser inte rörelserna.
+- Tas en sak bort har de som köpt den den kvar.
+
+Rörelsernas namn i databasen (Gerda-Server behöver använda samma):
+
+walk, jog, run, jump, climb, crawl (krypa), creep (kräla), wade, float, swim, stand, sit, lie, bend, crouch, lift, carry, pull, push, throw, dig, chop (hugga), hit (slå), cut (skära), snip (klippa), grip, squeeze, twist, braid, tie, pour, rub, eat, drink, dress, look, point, wave, dance
+
 ## Köra lokalt (Node 24)
 
 ```sh

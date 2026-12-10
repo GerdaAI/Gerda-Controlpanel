@@ -127,3 +127,10 @@ th, td { padding: 4px 8px; border-bottom: 1px solid #C6B9A6; }
 .scroll { overflow-x: auto; }
 .give { display: flex; gap: 6px; justify-content: flex-end; }
 .give input { width: 6em; }
+.item-form { display: grid; gap: 10px; max-width: 32em; margin-bottom: 16px; }
+.item-form label { display: grid; gap: 4px; }
+.item-form fieldset { border: 1px solid; border-radius: 8px; }
+.item-form .give { justify-content: flex-start; }
+.checks { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.item-form .checks label { display: inline-flex; align-items: center; }
+.checks input { width: auto; }

@@ -108,16 +108,40 @@ function showMarket(data) {
       el('h3', {}, stall.owner), item(stall), el('div', {}, `${stall.price} coins`),
       exampleButton('Buy', 'stall-status', 'This is a sample. Nothing is bought.')));
   }
-  for (const thing of data.shop) {
-    $('shop').append(el('article', { class: 'perg' },
+}
+
+const coins = (n) => `${n} ${n === 1 ? 'coin' : 'coins'}`;
+let signedIn = false;
+
+async function loadShop() {
+  const { items } = await call('/api/shop');
+  if (!items.length) return $('shop').replaceChildren(el('p', { class: 'note' }, 'Nothing for sale right now.'));
+  return $('shop').replaceChildren(...items.map((thing) => {
+    const buy = el('button', { type: 'button', class: 'action' }, 'Buy');
+    buy.disabled = !signedIn;
+    buy.addEventListener('click', async () => {
+      buy.disabled = true;
+      try {
+        const { account } = await call('/api/buy', { id: thing.id, price: thing.price });
+        showAccount(account);
+        $('shop-status').textContent = `${thing.name} is in your backpack.`;
+      } catch (error) {
+        $('shop-status').textContent = error.message;
+        loadShop().catch(console.error);
+      }
+    });
+    return el('article', { class: 'perg' },
       el('h3', { lang: 'en' }, thing.name), el('div', { class: 'muted', lang: 'en' }, thing.description),
-      el('div', {}, `${thing.price} coins`),
-      exampleButton('Buy', 'shop-status', 'This is a sample. Nothing is bought.')));
-  }
-  for (const thing of data.bag) {
-    $('bag').append(el('div', { class: 'bag-row' }, item(thing),
-      exampleButton('Sell at the square', 'bag-status', 'This is a sample. Nothing is listed.')));
-  }
+      el('div', {}, coins(thing.price)), buy);
+  }));
+}
+
+async function loadBag() {
+  if (!signedIn) return $('bag').replaceChildren(el('p', {}, 'Sign in to see your backpack.'));
+  const { items } = await call('/api/bag');
+  if (!items.length) return $('bag').replaceChildren(el('p', {}, 'Your backpack is empty.'));
+  return $('bag').replaceChildren(...items.map((thing) => el('div', { class: 'bag-row' },
+    item(thing), el('strong', {}, `× ${thing.count}`))));
 }
 
 function svg(tag, attributes = {}, text) {
@@ -191,6 +215,11 @@ const levelShield = (level) => {
 };
 
 function showAccount(me) {
+  // Buying and the backpack depend on who is signed in.
+  signedIn = Boolean(me);
+  $('shop-status').textContent = '';
+  loadShop().catch(console.error);
+  loadBag().catch(console.error);
   $('account').hidden = !me;
   $('visitor').hidden = Boolean(me);
   $('send-button').disabled = !me;
@@ -201,7 +230,7 @@ function showAccount(me) {
   }
   const world = WORLD_LEVELS[me.worldLevel - 1];
   $('me-name').textContent = me.name;
-  $('me-coins').textContent = `${me.coins} ${me.coins === 1 ? 'coin' : 'coins'}`;
+  $('me-coins').textContent = coins(me.coins);
   $('me-step').textContent = me.gerdaStep;
   $('me-gerda').textContent = GERDA_STEPS[me.gerdaStep - 1];
   $('me-shield').innerHTML = levelShield(me.worldLevel);
@@ -276,7 +305,7 @@ const liveEntry = (e) => logEntry(`${when(e.at)} · ${e.did}`, e.said, e.why);
 
 function showWorld(world) {
   if (!world.updatedAt) return;
-  $('sample-note').textContent = 'Now and Log are live. Everything else is sample data.';
+  $('sample-note').textContent = 'Now, Log, Shop and Backpack are live. Other pages still show sample data.';
   $('snapshot').setAttribute('hidden', '');
   const latest = world.log[0];
   $('now-thought').textContent = latest?.said ? `"${latest.said}"` : '';

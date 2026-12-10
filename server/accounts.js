@@ -114,6 +114,13 @@ function openAccounts(file) {
       return row ? publicView(row) : null;
     },
 
+    // The account number behind a session, or null.
+    idFromToken(token, now = Date.now()) {
+      if (!token) return null;
+      return db.prepare('SELECT account_id FROM sessions WHERE token_hash = ? AND expires_at > ?')
+        .get(tokenHash(token), now)?.account_id ?? null;
+    },
+
     // The functions below are for the admin page only.
     list() {
       return db.prepare('SELECT * FROM accounts ORDER BY created_at, id').all().map((row) => ({

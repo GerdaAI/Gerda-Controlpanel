@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { openAccounts } = require('./accounts');
 const { openWorld } = require('./world');
+const { openShop, MOVEMENTS } = require('./shop');
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -24,6 +25,7 @@ function createServer({ dataDir, adminUsers = [], piKey = '', siteDir = path.joi
   fs.mkdirSync(dataDir, { recursive: true });
   const accounts = openAccounts(path.join(dataDir, 'gerda.db'));
   const world = openWorld(path.join(dataDir, 'gerda.db'));
+  const shop = openShop(path.join(dataDir, 'gerda.db'));
   const created = new Map(); // address -> times of new accounts, kept in memory
 
   function send(res, status, body, extra = {}) {
@@ -76,10 +78,22 @@ function createServer({ dataDir, adminUsers = [], piKey = '', siteDir = path.joi
   async function adminApi(req, res, route) {
     if (!isAdmin(req)) return send(res, 403, { error: `Not an admin: ${req.headers['remote-user'] || 'no user from Authelia'}` });
     if (req.method === 'GET' && route === '/admin/api/accounts') return send(res, 200, { accounts: accounts.list() });
+    const items = () => ({ items: shop.list(), movements: MOVEMENTS });
+    if (req.method === 'GET' && route === '/admin/api/items') return send(res, 200, items());
     if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
     const data = await body(req, res);
     if (!data) return undefined;
     const { id, coins, level } = data;
+    if (route.startsWith('/admin/api/item')) {
+      let result;
+      if (route === '/admin/api/item/add') result = shop.add(data);
+      else if (route === '/admin/api/item/change') result = shop.change(id, data);
+      else if (route === '/admin/api/item/remove') result = shop.remove(id) ? { ok: true } : { error: 'No such item' };
+      else return send(res, 404, { error: 'Not found' });
+      if (result.error) return send(res, 400, result);
+      console.log(`admin ${req.headers['remote-user']}: ${route} ${id ?? data.name}`);
+      return send(res, 200, items());
+    }
     const whole = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
     if (!whole(id, 1, Number.MAX_SAFE_INTEGER)) return send(res, 400, { error: 'Bad account' });
 
@@ -120,6 +134,11 @@ function createServer({ dataDir, adminUsers = [], piKey = '', siteDir = path.joi
     if (req.method === 'GET' && route === '/api/me') {
       return send(res, 200, { account: accounts.fromToken(token(req)) });
     }
+    if (req.method === 'GET' && route === '/api/shop') return send(res, 200, { items: shop.forSale() });
+    if (req.method === 'GET' && route === '/api/bag') {
+      const owner = accounts.idFromToken(token(req));
+      return owner ? send(res, 200, { items: shop.bag(owner) }) : send(res, 401, { error: 'Sign in first.' });
+    }
     if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
     const data = await body(req, res);
     if (!data) return undefined;
@@ -137,6 +156,14 @@ function createServer({ dataDir, adminUsers = [], piKey = '', siteDir = path.joi
       if (!result) return send(res, 401, { error: 'Wrong name or PIN.' });
       if (result.locked) return send(res, 429, { error: 'Too many wrong tries. Wait 15 minutes.' });
       return signedIn(result);
+    }
+    if (route === '/api/buy') {
+      const buyer = accounts.idFromToken(token(req));
+      if (!buyer) return send(res, 401, { error: 'Sign in to buy.' });
+      if (!Number.isInteger(data.id) || !Number.isInteger(data.price)) return send(res, 400, { error: 'Bad request' });
+      const result = shop.buy(buyer, data.id, data.price);
+      if (result.error) return send(res, 409, result);
+      return send(res, 200, { account: accounts.fromToken(token(req)) });
     }
     if (route === '/api/logout') {
       accounts.logout(token(req));
@@ -171,7 +198,7 @@ function createServer({ dataDir, adminUsers = [], piKey = '', siteDir = path.joi
     if (route.startsWith('/admin/')) return file(req, res, route.slice('/admin'.length), adminDir);
     return file(req, res, route);
   });
-  server.on('close', () => { accounts.close(); world.close(); });
+  server.on('close', () => { accounts.close(); world.close(); shop.close(); });
   return server;
 }
 
