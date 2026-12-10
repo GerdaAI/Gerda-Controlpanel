@@ -1,0 +1,20 @@
+{
+  "me": { "name": "Asger Lerfot", "coins": 23, "gerda": "Acquaintance", "step": 2, "quote": "You came back. I remember your letter.", "world": "Cardinal Archbishop", "shield": "cardinal" },
+  "now": { "thought": "This ground feels soft. I wonder what is under it.", "why": "12:40 · valde att gräva, för att förundran var hög" },
+  "meters": [["Mättnad", 62], ["Energi", 48], ["Förundran", 81], ["Glädje", 55], ["Lugn", 37], ["Hygien", 22]],
+  "log": [
+    { "time": "12:40 · grävde", "thought": "This ground feels soft.", "why": "förundran var hög och det finns lera här." },
+    { "time": "12:10 · hittade ett brev", "thought": "Someone wrote to me. I will read it twice.", "why": "hon kom hem och brevet låg där." }
+  ],
+  "diary": [
+    { "when": "Dag 12, kväll", "text": "Today i diged. Ther was ~cley~ clay under the grass.\nMuch clay!! My hands is brown *\ni dont know what to do whit it yet", "thought": "Is it mine now, if I dug it up?" },
+    { "when": "Dag 13, morgon", "text": "rain. RAIN. i want a ruf ~rof~ roof\na big one, bigger then me", "thought": "The water goes everywhere. Houses are clever." }
+  ],
+  "members": [
+    { "name": "Inga Korpsten", "world": "Alderman", "gerda": "Stranger", "worldRank": 8, "gerdaRank": 1, "active": "9 månader", "count": 140, "shield": "high" },
+    { "name": "Tove Almöga", "world": "Journeyman", "gerda": "Friend", "worldRank": 5, "gerdaRank": 4, "active": "5 månader", "count": 96, "shield": "mid" },
+    { "name": "Asger Lerfot", "world": "Crofter", "gerda": "Acquaintance", "worldRank": 2, "gerdaRank": 2, "active": "1 månad", "count": 15, "shield": "low" },
+    { "name": "Ägaren", "world": "Cardinal Archbishop", "gerda": "Companion", "worldRank": 5, "gerdaRank": 3, "active": "5 månader", "count": 90, "shield": "cardinal" }
+  ],
+  "tokens": [["I dag", "150 000"], ["Den här månaden", "2,4 miljoner"], ["Beräknad kostnad", "0,08 €"]]
+}

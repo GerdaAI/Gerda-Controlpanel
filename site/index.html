@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gerda</title>
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Gerda</h1>
+  <div class="muted">Exempeldata</div>
+</header>
+
+<aside class="perg account" aria-label="Ditt konto">
+  <div><div class="label">Inloggad som</div><strong id="me-name"></strong></div>
+  <div><div class="label">Din plånbok</div><strong id="me-coins"></strong></div>
+  <div class="grow">
+    <div class="label">Din status hos Gerda · steg <span id="me-step"></span> av 6</div>
+    <strong id="me-gerda" lang="en"></strong>
+    <div id="me-quote" class="quote" lang="en"></div>
+  </div>
+  <div id="me-shield" class="shield-right"></div>
+</aside>
+
+<nav id="tabs" aria-label="Delar"></nav>
+
+<main>
+<div data-tab="now" class="row">
+  <section class="perg wide">
+    <h2>Senaste ögonblicksbilden</h2>
+    <svg class="snapshot" viewBox="0 0 320 180" role="img" aria-label="Gerda gräver framför domkyrkan i regn"><path d="M0 130h320v50H0z" fill="#588B8B"/><path d="M40 130V60l16-28 16 28v20h24V60l16-28 16 28v70z" fill="#4E5859"/><path d="M210 130l6-44h22l6 44h-12l-5-24-5 24z" fill="#69353F"/><circle cx="227" cy="74" r="12" fill="#d9a885"/><path d="M250 90l22 48" stroke="#1B2F33" stroke-width="4"/><ellipse cx="276" cy="142" rx="22" ry="7" fill="#1B2F33"/><path d="M20 20l-6 16M90 12l-6 16M160 26l-6 16M200 10l-6 16M280 30l-6 16M300 70l-6 16" stroke="#1B2F33" stroke-width="2"/></svg>
+    <div id="now-thought" class="thought" lang="en"></div>
+    <div id="now-why" class="muted"></div>
+  </section>
+  <section class="perg narrow">
+    <h2>Hur hon mår</h2>
+    <div id="meters"></div>
+  </section>
+</div>
+
+<section data-tab="log" class="perg" hidden><h2>Loggbloggen</h2><div id="log"></div></section>
+
+<section data-tab="diary" class="perg" hidden><h2>Dagboken</h2><div id="diary"></div></section>
+
+<section data-tab="int" class="perg" hidden>
+  <h2>Inga intressen än</h2>
+  <div class="muted">De dyker upp här allteftersom Gerda gör saker.</div>
+</section>
+
+<section data-tab="stall" class="perg form" hidden>
+  <h2>Ståndet</h2>
+  <div>Teckning: domkyrkan i regn</div>
+  <div class="muted">Hon begär 5 mynt</div>
+  <label for="bid">Ditt bud i låtsasmynt</label>
+  <input id="bid" type="number" min="1" value="4">
+  <button type="button" class="action" id="bid-button">Lämna bud</button>
+  <div role="status" id="bid-status"></div>
+</section>
+
+<section data-tab="mail" class="perg form" hidden>
+  <h2>Skriv till Gerda</h2>
+  <label for="place">Var ska brevet ligga?</label>
+  <select id="place"><option>När Gerda är hemma</option><option>Domkyrkan</option><option>Marknadsståndet</option></select>
+  <label for="letter">Brev</label>
+  <textarea id="letter" rows="5"></textarea>
+  <div class="muted">Brevet signeras: <strong id="signature"></strong></div>
+  <button type="button" class="action" id="send-button">Skicka brevet</button>
+  <div role="status" id="send-status"></div>
+</section>
+
+<div data-tab="top" hidden>
+  <div class="sorts"><span>Sortera efter</span>
+    <button type="button" data-sort="world" aria-pressed="true">I världen</button>
+    <button type="button" data-sort="gerda" aria-pressed="false">Hos Gerda</button>
+  </div>
+  <div id="members" class="cards"></div>
+</div>
+
+<section data-tab="tok" class="perg form" hidden>
+  <h2>Tokens</h2>
+  <dl id="tokens"></dl>
+</section>
+
+<section data-tab="info" class="perg info" hidden>
+  <h2>Så tänker Gerda</h2>
+  <p>Gerda väljer alltid själv, både vad hon gör och hur hon reagerar.</p>
+  <ol class="flow">
+    <li class="box start"><strong>Något händer</strong><div class="muted">Ett brev, ett bud eller ett nytt väder.</div></li>
+    <li class="arrow" aria-hidden="true">↓</li>
+    <li class="box"><strong>Hon känner efter och ser sig om</strong><div class="muted">Hur hon mår, var hon är och vad som finns där.</div></li>
+    <li class="arrow" aria-hidden="true">↓</li>
+    <li class="branch">
+      <strong class="question">Behöver hon tänka?</strong>
+      <div class="choices">
+        <div class="box"><div>Nej ↓</div><strong>Det sköts internt</strong><div class="muted">Programmet håller reda på mätarna och vädret och låter henne fortsätta med det hon valt.</div></div>
+        <div class="box filled"><div>Ja ↓</div><strong>Frågan går till en språkmodell</strong><div>Hon väljer vad hon ska göra och vad hon tänker om det.</div></div>
+      </div>
+    </li>
+    <li class="arrow" aria-hidden="true">↓</li>
+    <li class="box"><strong>Hon gör det</strong><div class="muted">Det ändrar hur hon mår.</div></li>
+    <li class="arrow" aria-hidden="true">↓</li>
+    <li class="box"><strong>Hon utvecklas</strong><div class="muted">Hon blir bättre, och en del blir till intressen.</div></li>
+    <li class="again">↻ Och så börjar det om.</li>
+  </ol>
+  <div class="choices">
+    <div class="decides"><strong>Det här väljer Gerda</strong><div>Vad hon gör och hur hon reagerar.</div></div>
+    <div class="decides not"><strong>Det här rår hon inte över</strong><div>Vädret, marken och hur det hon gör känns efteråt.</div></div>
+  </div>
+</section>
+</main>
+</div>
+</body>
+</html>
