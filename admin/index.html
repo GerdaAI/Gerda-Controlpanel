@@ -35,11 +35,55 @@
       </div>
     </section>
     <section class="perg">
+      <h2>Places</h2>
+      <div id="place-message" role="status"></div>
+      <form id="place-form" class="item-form">
+        <strong id="place-title">New place</strong>
+        <label>Name <input id="place-name" maxlength="40" required></label>
+        <label>Coordinates <input id="place-position" placeholder="55.7040, 13.1936" required></label>
+        <label>Gerda senses letters within (metres) <input id="place-radius" type="number" min="1" max="1000" value="20" required></label>
+        <div class="give">
+          <button type="submit" class="action">Save</button>
+          <button type="button" class="action" id="place-cancel" hidden>Cancel</button>
+        </div>
+      </form>
+      <div id="suggestions"></div>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Place</th><th>Coordinates</th><th>Metres</th><th></th></tr></thead>
+          <tbody id="places"></tbody>
+        </table>
+      </div>
+    </section>
+    <section class="perg">
+      <h2>Letters</h2>
+      <div id="letter-message" role="status"></div>
+      <form id="secret-form" class="item-form">
+        <strong>Secret letter, free and never shown to others</strong>
+        <label>Where <select id="secret-place" required></select></label>
+        <label>Signed <select id="secret-sender"></select></label>
+        <label>Letter <textarea id="secret-text" maxlength="500" rows="4" required></textarea></label>
+        <div class="give"><button type="submit" class="action">Send</button></div>
+      </form>
+      <form id="price-form" class="item-form">
+        <strong>Price of a letter, now <span id="price-now"></span></strong>
+        <label>One coin more for every this many letters in 24 hours <input id="price-step" type="number" min="1" max="1000" required></label>
+        <label>Highest price <input id="price-max" type="number" min="1" max="100" required></label>
+        <div class="give"><button type="submit" class="action">Save</button></div>
+      </form>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Letter</th><th>From</th><th>Place</th><th>Status</th><th></th></tr></thead>
+          <tbody id="letters"></tbody>
+        </table>
+      </div>
+    </section>
+    <section class="perg">
       <h2>Citizens</h2>
       <div id="message" role="status"></div>
       <div class="scroll">
         <table>
-          <thead><tr><th>Name</th><th>Coins</th><th>World level</th><th>Sign-ins</th><th>Last seen</th><th>Give coins</th><th></th></tr></thead>
+          <thead><tr><th>Name</th><th>Coins</th><th>World level</th><th>Points</th><th>Sign-ins</th><th>Last seen</th><th>Give coins</th><th></th></tr></thead>
           <tbody id="accounts"></tbody>
         </table>
       </div>

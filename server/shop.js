@@ -109,6 +109,7 @@ function openShop(file) {
         else {
           db.prepare('UPDATE items SET stock = stock - 1 WHERE id = ?').run(id);
           db.prepare('INSERT INTO bought (item_id, account_id, paid, at) VALUES (?, ?, ?, ?)').run(id, accountId, price, now);
+          db.prepare("INSERT INTO coin_log VALUES (?, 'spent', ?)").run(now, price);
         }
         db.exec(error ? 'ROLLBACK' : 'COMMIT');
         return error ? { error } : { ok: true };
@@ -119,9 +120,9 @@ function openShop(file) {
     },
 
     bag(accountId) {
-      return db.prepare(`SELECT i.name, i.description, count(*) AS count FROM bought b JOIN items i ON i.id = b.item_id
-        WHERE b.account_id = ? GROUP BY i.id ORDER BY i.name, i.id`).all(accountId)
-        .map((row) => ({ name: row.name, description: row.description, count: row.count }));
+      return db.prepare(`SELECT i.id, i.name, i.description, count(*) AS count FROM bought b JOIN items i ON i.id = b.item_id
+        WHERE b.account_id = ? AND b.state = 'bag' GROUP BY i.id ORDER BY i.name, i.id`).all(accountId)
+        .map((row) => ({ item: row.id, name: row.name, description: row.description, count: row.count }));
     },
 
     close() { db.close(); }

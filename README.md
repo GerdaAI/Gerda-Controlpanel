@@ -89,6 +89,15 @@ Rörelsernas namn i databasen (Gerda-Server behöver använda samma):
 
 walk, jog, run, jump, climb, crawl (krypa), slither (kräla), wade, float, swim, stand, sit, lie, bend, crouch, lift, carry, pull, push, throw, dig, chop (hugga), hit (slå), cut (skära), snip (klippa), grip, squeeze, twist, braid, tie, pour, rub, eat, drink, dress, look, point, wave, dance, sleep (sova), rest (vila)
 
+## Brev, torget, mynt och nivåer
+
+Reglerna finns i `server/town.js`.
+
+- `POST /api/pi` svarar med `places` och `letters` (alla brev som inte är hittade). Pi:n kan skicka `"found": [brevnummer]` och `"places": [{ "lat": 55.71, "lon": 13.2, "visits": 4 }]` (högst 20 förslag).
+- Veckomynt: 1 + nivå/2, avrundat uppåt. Nivåpoäng: 0, 10, 25, 50, 80, 120, 170, 230, 300, 400.
+- Nivån sjunker efter 14 + 7 × nivå dagar utan besök, 10 poäng i veckan.
+- Oanvända konton raderas efter 3 månader + 1 per nivå över 1.
+
 ## Köra lokalt (Node 24)
 
 ```sh

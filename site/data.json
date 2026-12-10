@@ -53,48 +53,6 @@
       "thought": "The water goes everywhere. Houses are clever."
     }
   ],
-  "members": [
-    {
-      "name": "Inga Korpsten",
-      "world": "Alderman",
-      "gerda": "Stranger",
-      "worldRank": 8,
-      "gerdaRank": 1,
-      "active": "9 months",
-      "count": 140,
-      "shield": "high"
-    },
-    {
-      "name": "Tove Almöga",
-      "world": "Journeyman",
-      "gerda": "Friend",
-      "worldRank": 5,
-      "gerdaRank": 4,
-      "active": "5 months",
-      "count": 96,
-      "shield": "mid"
-    },
-    {
-      "name": "Asger Lerfot",
-      "world": "Crofter",
-      "gerda": "Acquaintance",
-      "worldRank": 2,
-      "gerdaRank": 2,
-      "active": "1 month",
-      "count": 15,
-      "shield": "low"
-    },
-    {
-      "name": "Eskil Ravnsten",
-      "world": "Cardinal Archbishop",
-      "gerda": "Companion",
-      "worldRank": 5,
-      "gerdaRank": 3,
-      "active": "5 months",
-      "count": 90,
-      "shield": "cardinal"
-    }
-  ],
   "tokens": [
     [
       "Today",
@@ -108,42 +66,5 @@
       "Estimated cost",
       "€0.08"
     ]
-  ],
-  "stalls": [
-    {
-      "owner": "Tove Almöga's stall",
-      "name": "Shovel",
-      "description": "Used for digging",
-      "price": 8
-    },
-    {
-      "owner": "Inga Korpsten's stall",
-      "name": "Rope",
-      "description": "Used for tying and pulling",
-      "price": 4
-    }
-  ],
-  "economy": {
-    "new": [
-      40,
-      45,
-      55,
-      60,
-      65,
-      75,
-      70,
-      80
-    ],
-    "spent": [
-      0,
-      15,
-      15,
-      20,
-      30,
-      30,
-      40,
-      40
-    ]
-  },
-  "lettersLast24h": 4
+  ]
 }

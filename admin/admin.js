@@ -52,6 +52,7 @@ function row(account) {
     el('td', {}, el('strong', {}, account.name), el('div', { class: 'muted' }, account.loginName)),
     el('td', {}, String(account.coins)),
     el('td', {}, level),
+    el('td', {}, String(account.points)),
     el('td', {}, String(account.logins)),
     el('td', {}, new Date(account.lastLoginAt).toLocaleString('sv-SE', { dateStyle: 'short', timeStyle: 'short' })),
     el('td', {}, el('div', { class: 'give' }, amount, give)),
@@ -59,6 +60,11 @@ function row(account) {
 }
 
 function show(accounts) {
+  const select = $('secret-sender');
+  const before = select.value;
+  select.replaceChildren(el('option', { value: '' }, 'Without a name'),
+    ...accounts.map((a) => el('option', { value: String(a.id) }, a.name)));
+  select.value = accounts.some((a) => String(a.id) === before) ? before : '';
   $('accounts').replaceChildren(...accounts.map(row));
   if (!accounts.length) $('message').textContent = 'No citizens yet.';
 }
@@ -137,6 +143,93 @@ $('item-form').addEventListener('submit', async (event) => {
 field('cancel').addEventListener('click', () => fill(null));
 
 call('api/items').then(showItems).catch((error) => { field('message').textContent = error.message; });
+
+let editingPlace = null;
+
+function fillPlace(place) {
+  editingPlace = place?.id ?? null;
+  $('place-form').reset();
+  $('place-title').textContent = editingPlace === null ? 'New place' : `Change ${place.name}`;
+  $('place-cancel').hidden = editingPlace === null && !place;
+  if (!place) return;
+  $('place-name').value = place.name || '';
+  $('place-position').value = `${place.lat}, ${place.lon}`;
+  $('place-radius').value = place.radius || 20;
+  $('place-name').focus();
+}
+
+async function changeTown(route, body, messageId, done) {
+  try {
+    showTown(await call(route, body));
+    $(messageId).textContent = done;
+    return true;
+  } catch (error) {
+    $(messageId).textContent = error.message;
+    return false;
+  }
+}
+
+function action(label, onClick) {
+  const button = el('button', { type: 'button', class: 'action' }, label);
+  button.addEventListener('click', onClick);
+  return button;
+}
+
+function showTown({ places, suggestions, letters, settings }) {
+  $('places').replaceChildren(...places.map((p) => el('tr', {},
+    el('td', {}, p.name), el('td', {}, `${p.lat}, ${p.lon}`), el('td', {}, String(p.radius)),
+    el('td', {}, el('div', { class: 'give' }, action('Change', () => fillPlace(p)), action('Remove', () => {
+      if (window.confirm(`Remove ${p.name}? Letters already waiting there stay.`)) {
+        changeTown('api/place/remove', { id: p.id }, 'place-message', `${p.name} is removed.`);
+      }
+    }))))));
+  $('suggestions').replaceChildren(...(suggestions.length ? [el('strong', {}, 'Gerda often visits')] : []),
+    ...suggestions.map((s) => el('div', { class: 'give' },
+      el('span', {}, `${s.lat}, ${s.lon} · ${s.visits} visits`),
+      action('Name and add', () => fillPlace({ lat: s.lat, lon: s.lon })))));
+
+  const select = $('secret-place');
+  const before = select.value;
+  select.replaceChildren(...places.map((p) => el('option', { value: String(p.id) }, p.name)));
+  if (places.some((p) => String(p.id) === before)) select.value = before;
+
+  $('price-now').textContent = `${settings.price} ${settings.price === 1 ? 'coin' : 'coins'}`;
+  $('price-step').value = settings.step;
+  $('price-max').value = settings.max;
+
+  $('letters').replaceChildren(...letters.map((l) => el('tr', {},
+    el('td', {}, l.text, ...(l.gift ? [el('div', { class: 'muted' }, `Gift: ${l.gift}`)] : [])),
+    el('td', {}, l.from || 'Unsigned', ...(l.secret ? [el('div', { class: 'muted' }, 'Secret')] : [])),
+    el('td', {}, l.place),
+    el('td', {}, l.foundAt ? 'Found' : 'Waiting'),
+    el('td', {}, action('Delete', () => {
+      if (window.confirm('Delete this letter? A gift that is not found goes back. No coins are returned.')) {
+        changeTown('api/letter/remove', { id: l.id }, 'letter-message', 'The letter is deleted.');
+      }
+    })))));
+}
+
+$('place-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const [lat, lon] = $('place-position').value.split(',').map((part) => (part.trim() ? Number(part) : NaN));
+  const place = { id: editingPlace, name: $('place-name').value, lat, lon, radius: Number($('place-radius').value) };
+  if (await changeTown('api/place', place, 'place-message', `${place.name} is saved.`)) fillPlace(null);
+});
+$('place-cancel').addEventListener('click', () => fillPlace(null));
+$('secret-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const letter = {
+    place: Number($('secret-place').value), text: $('secret-text').value,
+    sender: $('secret-sender').value ? Number($('secret-sender').value) : null
+  };
+  if (await changeTown('api/letter', letter, 'letter-message', 'The secret letter is waiting for her.')) $('secret-text').value = '';
+});
+$('price-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  changeTown('api/settings', { step: Number($('price-step').value), max: Number($('price-max').value) },
+    'letter-message', 'The price rule is saved.');
+});
+call('api/town').then(showTown).catch((error) => { $('letter-message').textContent = error.message; });
 
 call('api/accounts').then(({ accounts }) => show(accounts))
   .catch((error) => { $('message').textContent = error.message; });

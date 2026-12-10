@@ -6,6 +6,7 @@ const path = require('node:path');
 const { openAccounts } = require('./accounts');
 const { openWorld } = require('./world');
 const { openShop, MOVEMENTS } = require('./shop');
+const { openTown } = require('./town');
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -26,6 +27,13 @@ function createServer({ dataDir, adminUsers = [], piKey = '', siteDir = path.joi
   const accounts = openAccounts(path.join(dataDir, 'gerda.db'));
   const world = openWorld(path.join(dataDir, 'gerda.db'));
   const shop = openShop(path.join(dataDir, 'gerda.db'));
+  // After accounts and shop: it adds to their tables.
+  const town = openTown(path.join(dataDir, 'gerda.db'));
+  town.tidy();
+  const hourly = setInterval(() => {
+    try { town.tidy(); } catch (error) { console.error(error); }
+  }, 60 * 60 * 1000);
+  hourly.unref();
   const created = new Map(); // address -> times of new accounts, kept in memory
 
   function send(res, status, body, extra = {}) {
@@ -80,10 +88,25 @@ function createServer({ dataDir, adminUsers = [], piKey = '', siteDir = path.joi
     if (req.method === 'GET' && route === '/admin/api/accounts') return send(res, 200, { accounts: accounts.list() });
     const items = () => ({ items: shop.list(), movements: MOVEMENTS });
     if (req.method === 'GET' && route === '/admin/api/items') return send(res, 200, items());
+    if (req.method === 'GET' && route === '/admin/api/town') return send(res, 200, town.admin());
     if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
     const data = await body(req, res);
     if (!data) return undefined;
     const { id, coins, level } = data;
+    const townData = () => ({ ...town.admin() });
+    const townChanges = {
+      '/admin/api/place': () => town.savePlace(data),
+      '/admin/api/place/remove': () => town.removePlace(id),
+      '/admin/api/letter': () => town.secretLetter(data),
+      '/admin/api/letter/remove': () => town.removeLetter(id),
+      '/admin/api/settings': () => town.saveSettings(data)
+    };
+    if (Object.hasOwn(townChanges, route)) {
+      const result = townChanges[route]();
+      if (result.error) return send(res, 400, result);
+      console.log(`admin ${req.headers['remote-user']}: ${route} ${id ?? ''}`);
+      return send(res, 200, townData());
+    }
     if (route.startsWith('/admin/api/item')) {
       let result;
       if (route === '/admin/api/item/add') result = shop.add(data);
@@ -100,12 +123,12 @@ function createServer({ dataDir, adminUsers = [], piKey = '', siteDir = path.joi
     let found;
     if (route === '/admin/api/coins') {
       if (!whole(coins, -1000, 1000) || coins === 0) return send(res, 400, { error: 'Coins: -1000 to 1000, not 0' });
-      found = accounts.addCoins(id, coins);
+      found = town.addCoins(id, coins);
     } else if (route === '/admin/api/level') {
       if (!whole(level, 1, 11)) return send(res, 400, { error: 'Level: 1 to 11' });
-      found = accounts.setWorldLevel(id, level);
+      found = town.setLevel(id, level);
     } else if (route === '/admin/api/delete') {
-      found = accounts.remove(id);
+      found = town.removeAccount(id);
     } else {
       return send(res, 404, { error: 'Not found' });
     }
@@ -129,10 +152,22 @@ function createServer({ dataDir, adminUsers = [], piKey = '', siteDir = path.joi
       const sent = await body(req, res, 512 * 1024);
       if (!sent) return undefined;
       const result = world.receive(sent);
-      return send(res, result.error ? 400 : 200, result);
+      if (result.error) return send(res, 400, result);
+      const wrong = town.fromPi(sent);
+      if (wrong) return send(res, 400, { error: wrong });
+      return send(res, 200, { ...result, ...town.forPi() });
     }
     if (req.method === 'GET' && route === '/api/me') {
+      const me = accounts.idFromToken(token(req));
+      if (me) town.visit(me);
       return send(res, 200, { account: accounts.fromToken(token(req)) });
+    }
+    if (req.method === 'GET') {
+      const viewer = accounts.idFromToken(token(req));
+      if (route === '/api/letters') return send(res, 200, town.letters(viewer));
+      if (route === '/api/square') return send(res, 200, { listings: town.square(viewer) });
+      if (route === '/api/members') return send(res, 200, { members: town.members() });
+      if (route === '/api/economy') return send(res, 200, { weeks: town.economy() });
     }
     if (req.method === 'GET' && route === '/api/shop') return send(res, 200, { items: shop.forSale() });
     if (req.method === 'GET' && route === '/api/bag') {
@@ -143,8 +178,12 @@ function createServer({ dataDir, adminUsers = [], piKey = '', siteDir = path.joi
     const data = await body(req, res);
     if (!data) return undefined;
 
-    const signedIn = (result) => send(res, 200, { account: result.account, pin: result.pin },
-      { 'Set-Cookie': cookie(req, result.token, 31536000) });
+    // Signing in counts as a visit, which may bring coins.
+    const signedIn = (result) => {
+      town.visit(accounts.idFromToken(result.token));
+      return send(res, 200, { account: accounts.fromToken(result.token), pin: result.pin },
+        { 'Set-Cookie': cookie(req, result.token, 31536000) });
+    };
 
     if (route === '/api/accounts') {
       if (!accounts.languages.includes(data.language)) return send(res, 400, { error: 'Unknown language' });
@@ -164,6 +203,21 @@ function createServer({ dataDir, adminUsers = [], piKey = '', siteDir = path.joi
       const result = shop.buy(buyer, data.id, data.price);
       if (result.error) return send(res, 409, result);
       return send(res, 200, { account: accounts.fromToken(token(req)) });
+    }
+    const member = {
+      '/api/letters': (me) => town.send(me, data),
+      '/api/square/sell': (me) => town.sellItem(me, data.item, data.price),
+      '/api/square/offer': (me) => town.offer(me, data.listing, data.amount),
+      '/api/square/answer': (me) => town.answer(me, data.offer, data.accept === true),
+      '/api/square/withdraw': (me) => town.withdraw(me, data.listing),
+      '/api/square/retract': (me) => town.retract(me, data.offer)
+    };
+    if (Object.hasOwn(member, route)) {
+      const me = accounts.idFromToken(token(req));
+      if (!me) return send(res, 401, { error: 'Sign in first.' });
+      const result = member[route](me);
+      if (result.error) return send(res, 409, result);
+      return send(res, 200, { ...result, account: accounts.fromToken(token(req)) });
     }
     if (route === '/api/logout') {
       accounts.logout(token(req));
@@ -198,7 +252,7 @@ function createServer({ dataDir, adminUsers = [], piKey = '', siteDir = path.joi
     if (route.startsWith('/admin/')) return file(req, res, route.slice('/admin'.length), adminDir);
     return file(req, res, route);
   });
-  server.on('close', () => { accounts.close(); world.close(); shop.close(); });
+  server.on('close', () => { clearInterval(hourly); accounts.close(); world.close(); shop.close(); town.close(); });
   return server;
 }
 

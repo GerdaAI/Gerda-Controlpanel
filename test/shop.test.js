@@ -32,6 +32,8 @@ test('the owner makes items; members buy them', async () => {
     const joined = await post('/api/accounts', { language: 'en' });
     const cookie = { Cookie: joined.headers.get('set-cookie').split(';')[0] };
     const buy = (price) => post('/api/buy', { id: 1, price }, cookie);
+    assert.equal((await joined.json()).account.coins, 2); // the first weekly coins
+    await admin('/admin/api/coins', { id: 1, coins: -2 });
     assert.equal((await buy(2)).status, 409); // no coins
     await admin('/admin/api/coins', { id: 1, coins: 20 });
     for (const price of [2, 2, 2]) assert.equal((await buy(price)).status, 200);
@@ -39,7 +41,7 @@ test('the owner makes items; members buy them', async () => {
     assert.equal((await (await buy(3)).json()).account.coins, 11);
 
     assert.deepEqual((await get('/api/shop')).items, []); // sold out
-    assert.deepEqual((await get('/api/bag', cookie)).items, [{ name: 'Axe', description: 'Used for chopping', count: 4 }]);
+    assert.deepEqual((await get('/api/bag', cookie)).items, [{ item: 1, name: 'Axe', description: 'Used for chopping', count: 4 }]);
 
     await admin('/admin/api/item/change', { ...axe, id: 1, stock: 2, movements: ['chop', 'hit'] });
     assert.equal((await get('/api/shop')).items.length, 1);

@@ -74,74 +74,187 @@ function handwriting(text) {
   return page;
 }
 
-function showMembers(members, sort) {
-  const key = sort === 'gerda' ? 'gerdaRank' : 'worldRank';
-  // Same rank: the one with more interactions comes first.
-  const sorted = [...members].sort((a, b) => b[key] - a[key] || b.count - a.count);
-  $('members').replaceChildren(...sorted.map((m) => {
+const lasted = (since) => {
+  const days = Math.max(0, Math.floor((Date.now() - since) / 86400000));
+  const say = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'}`;
+  if (days < 30) return say(days, 'day');
+  return days < 365 ? say(Math.floor(days / 30), 'month') : say(Math.floor(days / 365), 'year');
+};
+
+// The owner (level 11) is placed by how much they have interacted, not by the level.
+function ranked(members, sort) {
+  if (sort === 'gerda') return [...members].sort((a, b) => b.gerdaStep - a.gerdaStep || b.interactions - a.interactions);
+  const list = members.filter((m) => m.worldLevel < 11)
+    .sort((a, b) => b.worldLevel - a.worldLevel || b.interactions - a.interactions);
+  for (const owner of members.filter((m) => m.worldLevel >= 11)) {
+    const at = list.findIndex((m) => m.interactions < owner.interactions);
+    list.splice(at < 0 ? list.length : at, 0, owner);
+  }
+  return list;
+}
+
+let members = [];
+function showMembers(sort) {
+  if (!members.length) return $('members').replaceChildren(el('p', { class: 'note' }, 'No citizens yet.'));
+  return $('members').replaceChildren(...ranked(members, sort).map((m) => {
     const shield = el('div');
-    shield.innerHTML = SHIELDS[m.shield];
+    shield.innerHTML = levelShield(m.worldLevel);
     return el('article', { class: 'perg' },
       el('h3', {}, m.name),
       el('div', { class: 'member-status' }, shield,
-        el('div', {}, el('strong', { lang: 'en' }, m.world),
-          el('div', { class: 'muted' }, 'With Gerda: ', el('span', { lang: 'en' }, m.gerda)))),
+        el('div', {}, el('strong', { lang: 'en' }, WORLD_LEVELS[m.worldLevel - 1]),
+          el('div', { class: 'muted' }, 'With Gerda: ', el('span', { lang: 'en' }, GERDA_STEPS[m.gerdaStep - 1])))),
       el('div', { class: 'member-facts' },
-        el('div', {}, `Active for ${m.active}`),
-        el('div', {}, `${m.count} interactions`)));
+        el('div', {}, `Active for ${lasted(m.since)}`),
+        el('div', {}, `${m.interactions} ${m.interactions === 1 ? 'interaction' : 'interactions'}`)));
   }));
 }
 
 const item = (thing) => el('div', { lang: 'en' },
   el('strong', {}, thing.name), el('div', { class: 'muted' }, thing.description));
 
-// A button that only says that nothing happens: there is no backend yet.
-function exampleButton(label, statusId, message) {
-  const button = el('button', { type: 'button', class: 'action' }, label);
-  button.addEventListener('click', () => { $(statusId).textContent = message; });
-  return button;
-}
-
-function showMarket(data) {
-  for (const stall of data.stalls) {
-    $('stalls').append(el('article', { class: 'perg' },
-      el('h3', {}, stall.owner), item(stall), el('div', {}, `${stall.price} coins`),
-      exampleButton('Buy', 'stall-status', 'This is a sample. Nothing is bought.')));
-  }
-}
-
 const coins = (n) => `${n} ${n === 1 ? 'coin' : 'coins'}`;
 let signedIn = false;
+let bagItems = [];
 
 async function loadShop() {
   const { items } = await call('/api/shop');
   if (!items.length) return $('shop').replaceChildren(el('p', { class: 'note' }, 'Nothing for sale right now.'));
   return $('shop').replaceChildren(...items.map((thing) => {
-    const buy = el('button', { type: 'button', class: 'action' }, 'Buy');
-    buy.disabled = !signedIn;
-    buy.addEventListener('click', async () => {
-      buy.disabled = true;
-      try {
-        const { account } = await call('/api/buy', { id: thing.id, price: thing.price });
-        showAccount(account);
-        $('shop-status').textContent = `${thing.name} is in your backpack.`;
-      } catch (error) {
-        $('shop-status').textContent = error.message;
-        loadShop().catch(console.error);
-      }
+    const buy = button('Buy', async () => {
+      await act('shop-status', '/api/buy', { id: thing.id, price: thing.price }, () => `${thing.name} is in your backpack.`);
+      loadShop().catch(console.error);
     });
+    buy.disabled = !signedIn;
     return el('article', { class: 'perg' },
       el('h3', { lang: 'en' }, thing.name), el('div', { class: 'muted', lang: 'en' }, thing.description),
       el('div', {}, coins(thing.price)), buy);
   }));
 }
 
+function button(label, onClick) {
+  const node = el('button', { type: 'button', class: 'action' }, label);
+  node.addEventListener('click', async () => {
+    node.disabled = true;
+    await onClick();
+    node.disabled = false;
+  });
+  return node;
+}
+
+// Sends something to the server, says how it went and shows the new state.
+async function act(statusId, route, body, done) {
+  try {
+    const result = await call(route, body);
+    showAccount(result.account);
+    $(statusId).textContent = done(result);
+    return true;
+  } catch (error) {
+    $(statusId).textContent = error.message;
+    return false;
+  }
+}
+
+// Fills a list to choose from, and keeps what was chosen if it is still there.
+function options(id, list) {
+  const select = $(id);
+  const before = select.value;
+  select.replaceChildren(...list.map(([value, label]) => el('option', { value: String(value) }, label)));
+  if (list.some(([value]) => String(value) === before)) select.value = before;
+}
+
 async function loadBag() {
+  bagItems = signedIn ? (await call('/api/bag')).items : [];
+  const things = bagItems.map((t) => [t.item, `${t.name} (${t.count})`]);
+  options('sell-item', things);
+  options('gift', [['', 'Nothing'], ...things]);
+  $('sell-form').hidden = !signedIn || !bagItems.length;
   if (!signedIn) return $('bag').replaceChildren(el('p', {}, 'Sign in to see your backpack.'));
-  const { items } = await call('/api/bag');
-  if (!items.length) return $('bag').replaceChildren(el('p', {}, 'Your backpack is empty.'));
-  return $('bag').replaceChildren(...items.map((thing) => el('div', { class: 'bag-row' },
-    item(thing), el('strong', {}, `× ${thing.count}`))));
+  if (!bagItems.length) return $('bag').replaceChildren(el('p', {}, 'Your backpack is empty.'));
+  return $('bag').replaceChildren(...bagItems.map((thing) => el('div', { class: 'bag-row' },
+    item(thing), el('strong', {}, `× ${thing.count}`),
+    button('Sell at the square', async () => {
+      $('sell-item').value = String(thing.item);
+      showTab('stall');
+      $('sell-price').focus();
+    }))));
+}
+
+function listingCard(l) {
+  const card = el('article', { class: 'perg' },
+    el('h3', {}, l.mine ? 'Your stall' : `${l.seller}'s stall`), item(l), el('div', {}, coins(l.price)));
+  const reload = () => loadSquare().catch(console.error);
+  if (l.mine) {
+    for (const offer of l.offers) {
+      const answer = (accept) => async () => {
+        await act('stall-status', '/api/square/answer', { offer: offer.id, accept }, () => (accept ? 'Sold.' : 'Offer declined.'));
+        reload();
+      };
+      card.append(el('div', { class: 'offer' }, el('span', {}, `${offer.buyer} offers ${coins(offer.amount)}`),
+        button('Accept', answer(true)), button('Decline', answer(false))));
+    }
+    card.append(button('Take it back', async () => {
+      await act('stall-status', '/api/square/withdraw', { listing: l.id }, () => `${l.name} is back in your backpack.`);
+      reload();
+    }));
+  } else if (signedIn) {
+    const amount = el('input', { type: 'number', min: '1', value: String(l.price), 'aria-label': `Your offer for ${l.name}` });
+    card.append(amount, button('Offer', async () => {
+      await act('stall-status', '/api/square/offer', { listing: l.id, amount: Number(amount.value) },
+        (r) => (r.bought ? `${l.name} is yours.` : 'Your offer is waiting for the seller. It lapses after 3 days.'));
+      reload();
+    }));
+    if (l.yourOffer) {
+      card.append(el('div', { class: 'offer' }, el('span', {}, `Your offer of ${coins(l.yourOffer.amount)} is waiting`),
+        button('Take it back', async () => {
+          await act('stall-status', '/api/square/retract', { offer: l.yourOffer.id }, () => 'Your coins are back.');
+          reload();
+        })));
+    }
+  }
+  return card;
+}
+
+async function loadSquare() {
+  const { listings } = await call('/api/square');
+  $('listings').replaceChildren(...(listings.length ? listings.map(listingCard)
+    : [el('p', { class: 'note' }, "No members' stalls right now.")]));
+}
+
+let letterPrice = 1;
+const day = (at) => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+
+const letterEntry = (l, status) => el('article', { class: 'entry' },
+  el('div', { class: 'muted' }, [l.place, day(l.foundAt || l.sentAt), status].filter(Boolean).join(' · ')),
+  el('div', { lang: 'en' }, l.text),
+  ...(l.gift ? [el('div', { class: 'muted' }, `With a gift: ${l.gift}`)] : []),
+  el('div', { class: 'muted' }, l.from ? `From ${l.from}, ${WORLD_LEVELS[l.level - 1]}` : 'Unsigned'));
+
+async function loadLetters() {
+  const { price, places, found, mine } = await call('/api/letters');
+  letterPrice = price;
+  $('letter-price').textContent = coins(price);
+  options('place', places.map((p) => [p.id, p.name]));
+  $('send-button').disabled = !signedIn || !places.length;
+  $('mine-box').hidden = !signedIn;
+  $('mine').replaceChildren(...(mine.length ? mine.map((l) => letterEntry(l, l.foundAt ? 'Found' : 'Waiting'))
+    : [el('p', {}, 'You have not written yet.')]));
+  $('found').replaceChildren(...(found.length ? found.map((l) => letterEntry(l))
+    : [el('p', {}, 'She has not found any letters yet.')]));
+}
+
+async function loadRankings() {
+  members = (await call('/api/members')).members;
+  showMembers(document.querySelector('[data-sort][aria-pressed="true"]').dataset.sort);
+}
+
+async function loadEconomy() {
+  showEconomy((await call('/api/economy')).weeks);
+}
+
+// Everything that can change when someone signs in or does something.
+function refresh() {
+  for (const load of [loadShop, loadBag, loadSquare, loadLetters, loadRankings, loadEconomy]) load().catch(console.error);
 }
 
 function svg(tag, attributes = {}, text) {
@@ -187,24 +300,20 @@ function barChart(series, label) {
   return chart;
 }
 
-function showEconomy({ new: added, spent }) {
-  let total = 0;
-  const totals = added.map((value, i) => { total += value - spent[i]; return total; });
-  $('eco-now').textContent = total;
-  $('eco-total').append(barChart([{ name: 'in circulation', values: totals, className: 'one' }], 'Coins in circulation week by week'));
-  $('eco-flow').append(barChart([
+function showEconomy(weeks) {
+  const added = weeks.map((w) => w.new);
+  const spent = weeks.map((w) => w.spent);
+  const totals = weeks.map((w) => w.total);
+  $('eco-now').textContent = totals.at(-1);
+  $('eco-total').replaceChildren(barChart([{ name: 'in circulation', values: totals, className: 'one' }], 'Coins in circulation week by week'));
+  $('eco-flow').replaceChildren(barChart([
     { name: 'new', values: added, className: 'one' },
     { name: 'spent', values: spent, className: 'two' }
   ], 'New coins against spent coins per week'));
-  added.forEach((value, i) => {
-    $('eco-table').append(el('tr', {}, ...[i + 1, value, spent[i], totals[i]].map((cell) => el('td', {}, String(cell)))));
-  });
+  $('eco-table').replaceChildren(...weeks.map((w, i) => el('tr', {}, ...[i + 1, w.new, w.spent, w.total].map((cell) => el('td', {}, String(cell))))));
 }
 
-// 1 coin up to 9 letters in the last 24 hours, one more for every 10, at most 4.
-const letterPrice = (sent) => Math.min(4, 1 + Math.floor(sent / 10));
-
-// Names of the steps and levels are still drafts.
+// The names of the steps with Gerda are still drafts.
 const GERDA_STEPS = ['Stranger', 'Acquaintance', 'Companion', 'Friend', 'Confidant', 'Family'];
 const WORLD_LEVELS = ['Loner', 'Crofter', 'Farmer', 'Apprentice', 'Journeyman', 'Master', 'Burgher', 'Alderman', 'Squire', 'Knight', 'Cardinal Archbishop'];
 
@@ -215,17 +324,14 @@ const levelShield = (level) => {
 };
 
 function showAccount(me) {
-  // Buying and the backpack depend on who is signed in.
   signedIn = Boolean(me);
-  $('shop-status').textContent = '';
-  loadShop().catch(console.error);
-  loadBag().catch(console.error);
+  for (const id of ['shop-status', 'stall-status', 'send-status']) $(id).textContent = '';
   $('account').hidden = !me;
   $('visitor').hidden = Boolean(me);
-  $('send-button').disabled = !me;
   if (!me) {
     $('welcome').hidden = true;
     $('signature').textContent = 'sign in to send a letter';
+    refresh();
     return;
   }
   const world = WORLD_LEVELS[me.worldLevel - 1];
@@ -237,6 +343,7 @@ function showAccount(me) {
   $('me-shield').setAttribute('role', 'img');
   $('me-shield').setAttribute('aria-label', `Status in the world: ${world}`);
   $('signature').textContent = `${me.name}, ${world}`;
+  refresh();
 }
 
 async function call(route, body) {
@@ -305,7 +412,7 @@ const liveEntry = (e) => logEntry(`${when(e.at)} · ${e.did}`, e.said, e.why);
 
 function showWorld(world) {
   if (!world.updatedAt) return;
-  $('sample-note').textContent = 'Now, Log, Shop and Backpack are live. Other pages still show sample data.';
+  $('sample-note').textContent = 'The pages about Gerda herself are live where she has sent something.';
   $('snapshot').setAttribute('hidden', '');
   const latest = world.log[0];
   $('now-thought').textContent = latest?.said ? `"${latest.said}"` : '';
@@ -336,9 +443,6 @@ function showOlder(next) {
 }
 
 function render(data) {
-  const price = letterPrice(data.lettersLast24h);
-  $('letter-price').textContent = `${price} ${price === 1 ? 'coin' : 'coins'}`;
-
   showSample(data);
   call('/api/world').then(showWorld).catch((error) => console.error(error));
 
@@ -355,18 +459,29 @@ function render(data) {
     $('tokens').append(el('div', {}, el('dt', {}, label), el('dd', {}, value)));
   }
 
-  showMarket(data);
-  showEconomy(data.economy);
-  showMembers(data.members, 'world');
   for (const button of document.querySelectorAll('[data-sort]')) {
     button.addEventListener('click', () => {
       for (const other of document.querySelectorAll('[data-sort]')) other.setAttribute('aria-pressed', other === button);
-      showMembers(data.members, button.dataset.sort);
+      showMembers(button.dataset.sort);
     });
   }
 
   $('bid-button').addEventListener('click', () => { $('bid-status').textContent = 'This is a sample. No offer is sent.'; });
-  $('send-button').addEventListener('click', () => { $('send-status').textContent = 'This is a sample. No letter is sent.'; });
+  $('send-button').addEventListener('click', async () => {
+    const body = {
+      place: Number($('place').value), text: $('letter').value, price: letterPrice,
+      gift: $('gift').value ? Number($('gift').value) : null
+    };
+    const sent = await act('send-status', '/api/letters', body, () => 'The letter is on its way.');
+    if (sent) $('letter').value = '';
+    else loadLetters().catch(console.error);
+  });
+  $('sell-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    await act('stall-status', '/api/square/sell', { item: Number($('sell-item').value), price: Number($('sell-price').value) },
+      () => 'It is out on your stall.');
+    loadSquare().catch(console.error);
+  });
 
   buildTabs(data.diary.length > 0);
   setUpAccount();

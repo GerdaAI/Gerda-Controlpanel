@@ -134,3 +134,10 @@ th, td { padding: 4px 8px; border-bottom: 1px solid #C6B9A6; }
 .checks { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .item-form .checks label { display: inline-flex; align-items: center; }
 .checks input { width: auto; }
+.stack { display: flex; flex-direction: column; gap: 16px; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); grid-auto-rows: 1fr; gap: 16px; }
+.chart-head { min-height: 48px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
+details.perg { display: block; }
+.offer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-top: 1px solid #C6B9A6; padding-top: 10px; }
+.offer span { flex: 1 1 100%; }
+.bag-row strong { margin-left: auto; }

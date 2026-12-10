@@ -124,21 +124,8 @@ function openAccounts(file) {
     // The functions below are for the admin page only.
     list() {
       return db.prepare('SELECT * FROM accounts ORDER BY created_at, id').all().map((row) => ({
-        id: row.id, ...publicView(row), logins: row.logins, createdAt: row.created_at, lastLoginAt: row.last_login_at
+        id: row.id, ...publicView(row), points: row.points, logins: row.logins, createdAt: row.created_at, lastLoginAt: row.last_visit || row.last_login_at
       }));
-    },
-
-    // Never lets a purse go below zero.
-    addCoins(id, coins) {
-      return db.prepare('UPDATE accounts SET coins = max(0, coins + ?) WHERE id = ?').run(coins, id).changes === 1;
-    },
-
-    setWorldLevel(id, level) {
-      return db.prepare('UPDATE accounts SET world_level = ? WHERE id = ?').run(level, id).changes === 1;
-    },
-
-    remove(id) {
-      return db.prepare('DELETE FROM accounts WHERE id = ?').run(id).changes === 1;
     },
 
     logout(token) {

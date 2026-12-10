@@ -11,7 +11,7 @@
 <div class="wrap">
 <header>
   <h1>Gerda</h1>
-  <div class="muted" id="sample-note">Shop and Backpack are live. Other pages show sample data.</div>
+  <div class="muted" id="sample-note">What Gerda herself does is still sample data.</div>
 </header>
 
 <aside class="perg account" id="account" aria-label="Your account" hidden>
@@ -86,8 +86,17 @@
       <button type="button" class="action" id="bid-button">Make an offer</button>
       <div role="status" id="bid-status"></div>
     </section>
+    <form class="perg" id="sell-form" hidden>
+      <h2>Sell something</h2>
+      <label for="sell-item">From your backpack</label>
+      <select id="sell-item"></select>
+      <label for="sell-price">Price in coins</label>
+      <input id="sell-price" type="number" min="1" max="1000" value="3" required>
+      <button type="submit" class="action">Put it on your stall</button>
+    </form>
   </div>
   <div role="status" class="note" id="stall-status"></div>
+  <div class="cards" id="listings"></div>
 </div>
 
 <div data-tab="shop" hidden>
@@ -101,18 +110,24 @@
   <div id="bag"></div>
 </section>
 
-<section data-tab="mail" class="perg form" hidden>
-  <h2>Write to Gerda</h2>
-  <label for="place">Where should the letter wait?</label>
-  <select id="place"><option>At Gerda's home</option><option>The cathedral</option><option>The market stall</option></select>
-  <label for="letter">Letter</label>
-  <textarea id="letter" rows="5"></textarea>
-  <div class="muted">Signed: <strong id="signature"></strong></div>
-  <div>Price: <strong id="letter-price"></strong></div>
-  <div class="muted">Members only. The price follows how many letters everyone has sent in the last 24 hours: 1 coin up to 9 letters, then 1 more for every 10, at most 4.</div>
-  <button type="button" class="action" id="send-button">Send the letter</button>
-  <div role="status" id="send-status"></div>
-</section>
+<div data-tab="mail" class="stack" hidden>
+  <section class="perg form">
+    <h2>Write to Gerda</h2>
+    <label for="place">Where should the letter wait?</label>
+    <select id="place"></select>
+    <label for="letter">Letter, at most 500 characters</label>
+    <textarea id="letter" rows="5" maxlength="500"></textarea>
+    <label for="gift">Send something with it</label>
+    <select id="gift"></select>
+    <div class="muted">Signed: <strong id="signature"></strong></div>
+    <div>Price: <strong id="letter-price"></strong></div>
+    <div class="muted">Members only. The price follows how many letters have been sent in the last 24 hours.</div>
+    <button type="button" class="action" id="send-button">Send the letter</button>
+    <div role="status" id="send-status"></div>
+  </section>
+  <section class="perg" id="mine-box" hidden><h2>Your letters</h2><div id="mine"></div></section>
+  <section class="perg"><h2>Letters she has found</h2><div id="found"></div></section>
+</div>
 
 <div data-tab="top" hidden>
   <div class="sorts"><span>Sort by</span>
@@ -122,18 +137,20 @@
   <div id="members" class="cards"></div>
 </div>
 
-<div data-tab="eco" class="row" hidden>
-  <section class="perg chart">
-    <h2>Coins in circulation</h2>
-    <div><strong class="big" id="eco-now"></strong> coins now</div>
-    <div id="eco-total"></div>
-  </section>
-  <section class="perg chart">
-    <h2>New and spent coins</h2>
-    <div class="legend"><span><i class="key one"></i>New</span><span><i class="key two"></i>Spent in the shop</span></div>
-    <div id="eco-flow"></div>
-    <details><summary>Show as a table</summary><table><thead><tr><th>Week</th><th>New</th><th>Spent</th><th>In circulation</th></tr></thead><tbody id="eco-table"></tbody></table></details>
-  </section>
+<div data-tab="eco" class="stack" hidden>
+  <div class="pair">
+    <section class="perg chart">
+      <h2>Coins in circulation</h2>
+      <div class="chart-head"><span><strong class="big" id="eco-now"></strong> coins now</span></div>
+      <div id="eco-total"></div>
+    </section>
+    <section class="perg chart">
+      <h2>New and spent coins</h2>
+      <div class="chart-head legend"><span><i class="key one"></i>New</span><span><i class="key two"></i>Spent on things and letters</span></div>
+      <div id="eco-flow"></div>
+    </section>
+  </div>
+  <details class="perg"><summary>Show as a table</summary><table><thead><tr><th>Week</th><th>New</th><th>Spent</th><th>In circulation</th></tr></thead><tbody id="eco-table"></tbody></table></details>
 </div>
 
 <section data-tab="tok" class="perg form" hidden>
