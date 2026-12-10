@@ -22,8 +22,11 @@ function wishes(list, pick) {
 
 const want = ({ id, text, strength }) => (percent(strength) ? { id, text, strength } : null);
 
-function longing({ id, kind, text, progress }) {
-  if (kind === 'save') return { id, kind, text };
+function longing({ id, kind, text, progress, saved = 0, price = null }) {
+  if (kind === 'save') {
+    const good = Number.isSafeInteger(saved) && saved >= 0 && (price === null || (Number.isSafeInteger(price) && price >= 1));
+    return good ? { id, kind, text, saved, price } : null;
+  }
   return kind === 'practice' && percent(progress) ? { id, kind, text, progress } : null;
 }
 
@@ -62,7 +65,10 @@ function check(data, now) {
   if (longings === null) return `longings must be at most ${MAX_WISHES} of { id, kind "save" or "practice", text; progress 0 to 100 for practice }, each id once`;
   const tokens = data.tokens === undefined ? [] : usage(data.tokens);
   if (tokens === null) return `tokens must be at most ${MAX_ENTRIES} of { date "2026-12-10", level "everyday" or "deep", asks, in, out as whole numbers }`;
-  return { meters, entries, wants, longings, tokens };
+  const { coinLimit, trade } = data;
+  if (coinLimit !== undefined && !(Number.isInteger(coinLimit) && coinLimit >= 0 && coinLimit <= 1000)) return 'coinLimit must be a whole number 0 to 1000';
+  if (trade !== undefined && typeof trade !== 'boolean') return 'trade must be true or false';
+  return { meters, entries, wants, longings, tokens, coinLimit, trade };
 }
 
 function openWorld(file) {
@@ -89,8 +95,8 @@ function openWorld(file) {
   `);
   // Databases made before wants and longings get the columns added.
   const columns = db.prepare('PRAGMA table_info(world)').all().map((column) => column.name);
-  for (const name of ['wants', 'longings']) {
-    if (!columns.includes(name)) db.exec(`ALTER TABLE world ADD COLUMN ${name} TEXT`);
+  for (const [name, type] of [['wants', 'TEXT'], ['longings', 'TEXT'], ['coin_limit', 'INTEGER'], ['trade', 'INTEGER']]) {
+    if (!columns.includes(name)) db.exec(`ALTER TABLE world ADD COLUMN ${name} ${type}`);
   }
   // OR IGNORE: if the Pi sends the same batch twice, nothing is doubled.
   const add = db.prepare('INSERT OR IGNORE INTO log (at, did, said, why) VALUES (?, ?, ?, ?)');
@@ -98,8 +104,8 @@ function openWorld(file) {
     DO UPDATE SET asks = excluded.asks, asked = excluded.asked, answered = excluded.answered`);
   const counted = db.prepare('SELECT date, level, asks, asked AS "in", answered AS "out" FROM tokens ORDER BY date DESC, level DESC');
   const prune = db.prepare('DELETE FROM log WHERE at < ?');
-  const touch = db.prepare(`INSERT INTO world (id, meters, wants, longings, updated_at) VALUES (1, ?, ?, ?, ?)
-    ON CONFLICT (id) DO UPDATE SET meters = coalesce(excluded.meters, meters), wants = coalesce(excluded.wants, wants),
+  const touch = db.prepare(`INSERT INTO world (id, meters, wants, longings, coin_limit, trade, updated_at) VALUES (1, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT (id) DO UPDATE SET coin_limit = coalesce(excluded.coin_limit, coin_limit), trade = coalesce(excluded.trade, trade), meters = coalesce(excluded.meters, meters), wants = coalesce(excluded.wants, wants),
       longings = coalesce(excluded.longings, longings), updated_at = excluded.updated_at`);
   const state = db.prepare('SELECT * FROM world WHERE id = 1');
   const newest = db.prepare('SELECT * FROM log WHERE at >= ? ORDER BY at DESC, id DESC LIMIT ?');
@@ -115,7 +121,8 @@ function openWorld(file) {
         for (const t of clean.tokens) count.run(t.date, t.level, t.asks, t.in, t.out);
         prune.run(now - KEEP_MS);
         const json = (value) => (value ? JSON.stringify(value) : null);
-        touch.run(json(clean.meters), json(clean.wants), json(clean.longings), now);
+        touch.run(json(clean.meters), json(clean.wants), json(clean.longings),
+          clean.coinLimit ?? null, clean.trade === undefined ? null : Number(clean.trade), now);
         db.exec('COMMIT');
       } catch (error) {
         db.exec('ROLLBACK');
@@ -140,6 +147,18 @@ function openWorld(file) {
         tokens: counted.all().map((t) => ({ ...t })),
         log: page.map((e) => ({ at: e.at, did: e.did, said: e.said, why: e.why })),
         next: rows.length > PAGE ? `${last.at}.${last.id}` : null
+      };
+    },
+
+    // What the coins for her longings are ruled by.
+    wishes() {
+      const row = state.get();
+      return {
+        wants: JSON.parse(row?.wants || '[]').sort((a, b) => b.strength - a.strength),
+        // Rows saved by an earlier version have no "saved" or "price".
+        longings: JSON.parse(row?.longings || '[]').map((l) => (l.kind === 'save' ? { saved: 0, price: null, ...l } : l)),
+        coinLimit: row?.coin_limit ?? 5,
+        trade: Boolean(row?.trade)
       };
     },
 

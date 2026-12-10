@@ -66,7 +66,7 @@ test('the Pi sends wants and longings; a sent list replaces the old one', async 
     assert.equal((await server.post({ wants, longings })).status, 200);
     let world = await server.read();
     assert.deepEqual(world.wants.map((w) => w.id), ['b', 'a']);
-    assert.deepEqual(world.longings, longings);
+    assert.deepEqual(world.longings, [{ ...longings[0], saved: 0, price: null }, longings[1]]);
 
     assert.equal((await server.post({})).status, 200); // left out: kept
     assert.equal((await server.read()).wants.length, 2);

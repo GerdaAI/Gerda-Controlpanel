@@ -85,6 +85,13 @@ Tokens per verklig dag (valfritt):
 - `level` är `everyday` eller `deep`. En rad ersätter den gamla för samma `date` och `level`. `in` är frågorna, `out` svaren.
 - Heltal från 0, högst 1000 rader per anrop. Raderna sparas tills vidare.
 
+Mynt till längtan (valfritt), enligt `gerda-sandaren.md`:
+
+- Pi:n skickar `coinLimit` (5 förvalt), `trade` (först när den är `true` kan besökare ge mynt) och `coinsTaken`. En sparlängtan kan ha `saved` och `price` (`null` tills ägaren satt ett pris).
+- Svaret har `coins`: `{ id, longingId, amount, from }` för alla mynt Pi:n inte kvitterat.
+- Köper någon hela saken kommer den som gåva i ett brev: `{ name, longingId }`.
+- Sidan tar emot högst `coinLimit` mynt per verklig dag (svensk tid), från alla tillsammans.
+
 Det hon vill och längtar efter (valfritt):
 
 ```json

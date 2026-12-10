@@ -170,6 +170,7 @@ function createServer({ dataDir, adminUsers = [], piKey = '', siteDir = path.joi
     if (req.method === 'GET') {
       const viewer = accounts.idFromToken(token(req));
       if (route === '/api/letters') return send(res, 200, town.letters(viewer));
+      if (route === '/api/longings') return send(res, 200, town.longings(world.wishes()));
       if (route === '/api/stalls') return send(res, 200, town.stalls(viewer));
       if (route === '/api/square') return send(res, 200, { listings: town.square(viewer) });
       if (route === '/api/members') return send(res, 200, { members: town.members() });
@@ -211,7 +212,15 @@ function createServer({ dataDir, adminUsers = [], piKey = '', siteDir = path.joi
       return send(res, 200, { account: accounts.fromToken(token(req)) });
     }
     const member = {
-      '/api/letters': (me) => town.send(me, data),
+      '/api/letters': (me) => {
+        // Name and price of a longed-for thing come from Gerda-Server, never from the browser.
+        if (!data.longing) return town.send(me, { ...data, thing: null });
+        const thing = world.wishes().longings.find((l) => l.id === data.longing && l.kind === 'save');
+        if (!thing || thing.price === null) return { error: 'It cannot be bought right now.' };
+        if (data.thingPrice !== thing.price) return { error: 'The price has changed. Look again.' };
+        return town.send(me, { ...data, gift: null, thing });
+      },
+      '/api/longings/give': (me) => town.giveCoins(me, world.wishes(), data.longing, data.amount),
       '/api/stall': (me) => town.saveStall(me, data),
       '/api/square/sell': (me) => town.sellItem(me, data.item, data.price),
       '/api/square/offer': (me) => town.offer(me, data.listing, data.amount),

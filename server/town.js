@@ -107,6 +107,19 @@ function migrate(db) {
       if (next.get(at) <= SPOTS) db.prepare('UPDATE stalls SET spot = ? WHERE account_id = ?').run(next.get(at), id);
     }
   }
+  // A thing she longs for, bought whole and sent with a letter. "paid" is what it cost.
+  addColumn(db, 'letters', 'longing_id', 'TEXT');
+  addColumn(db, 'letters', 'longing_name', 'TEXT');
+  addColumn(db, 'letters', 'paid', 'INTEGER');
+  db.exec(`CREATE TABLE IF NOT EXISTS coin_gifts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    longing_id TEXT NOT NULL,
+    account_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL,
+    from_name TEXT NOT NULL,
+    amount INTEGER NOT NULL,
+    day TEXT NOT NULL,
+    taken INTEGER NOT NULL DEFAULT 0
+  )`);
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS stall_spot ON stalls (place_id, spot)');
   // The two places to begin with. Added once, so removing them is final.
   if (!db.prepare("SELECT 1 FROM settings WHERE key = 'seeded'").get()) {
@@ -227,14 +240,14 @@ function openTown(file) {
     FROM letters l JOIN places p ON p.id = l.place_id
     LEFT JOIN bought b ON b.id = l.gift_id LEFT JOIN items i ON i.id = b.item_id`;
   const view = (l) => ({
-    id: l.id, from: l.from_name, level: l.from_level, place: l.place, text: l.text, gift: l.gift,
+    id: l.id, from: l.from_name, level: l.from_level, place: l.place, text: l.text, gift: l.gift || l.longing_name,
     sentAt: l.sent_at, foundAt: l.found_at
   });
 
   function addLetter(sender, placeId, words, secret, giftId, now) {
-    run(`INSERT INTO letters (account_id, from_name, from_level, place_id, text, secret, gift_id, sent_at)
+    return Number(run(`INSERT INTO letters (account_id, from_name, from_level, place_id, text, secret, gift_id, sent_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    sender?.id ?? null, sender?.display_name ?? null, sender?.world_level ?? null, placeId, words, secret, giftId, now);
+    sender?.id ?? null, sender?.display_name ?? null, sender?.world_level ?? null, placeId, words, secret, giftId, now).lastInsertRowid);
   }
 
   const place = (id) => get('SELECT * FROM places WHERE id = ? AND removed = 0', id);
@@ -319,13 +332,59 @@ function openTown(file) {
         if (!take(sender, price)) return { error: 'You do not have enough coins.' };
         note('spent', price, now);
         let gift = null;
+        // "thing" is something she longs for, bought here and now.
+        const { thing } = data;
+        if (thing) {
+          if (get('SELECT 1 FROM letters WHERE longing_id = ? AND found_at IS NULL AND removed = 0', thing.id)) {
+            return { error: 'Someone has already sent it to her.' };
+          }
+          if (!take(sender, thing.price)) return { error: 'You do not have enough coins.' };
+          note('spent', thing.price, now);
+        }
         if (data.gift !== null && data.gift !== undefined) {
           gift = unitInBag(sender, data.gift)?.id;
           if (!gift) return { error: 'You do not have that thing.' };
           run("UPDATE bought SET state = 'sent' WHERE id = ?", gift);
         }
-        addLetter(account(sender), data.place, words, 0, gift, now);
-        addPoints(sender, POINTS.letter + (gift ? POINTS.gift : 0));
+        const letter = addLetter(account(sender), data.place, words, 0, gift, now);
+        if (thing) run('UPDATE letters SET longing_id = ?, longing_name = ?, paid = ? WHERE id = ?', thing.id, thing.text, thing.price, letter);
+        addPoints(sender, POINTS.letter + (gift || thing ? POINTS.gift : 0));
+        return undefined;
+      });
+    },
+
+    /* Coins for what she longs for */
+
+    // "wishes" is what Gerda-Server last sent: longings, the daily limit and whether she understands trade.
+    longings(wishes, now = Date.now()) {
+      const used = get('SELECT coalesce(sum(amount), 0) AS n FROM coin_gifts WHERE day = ?', dayOf(now)).n;
+      return {
+        wants: wishes.wants.map(({ id, text }) => ({ id, text })),
+        trade: wishes.trade,
+        left: Math.max(0, wishes.coinLimit - used),
+        longings: wishes.longings.map((l) => (l.kind !== 'save' ? l : {
+          ...l,
+          onTheWay: get('SELECT coalesce(sum(amount), 0) AS n FROM coin_gifts WHERE longing_id = ? AND taken = 0', l.id).n,
+          sent: Boolean(get('SELECT 1 FROM letters WHERE longing_id = ? AND found_at IS NULL AND removed = 0', l.id)),
+          givers: all(`SELECT a.display_name AS name, a.world_level AS level FROM coin_gifts g JOIN accounts a ON a.id = g.account_id
+            WHERE g.longing_id = ? GROUP BY a.id ORDER BY min(g.id)`, l.id)
+        }))
+      };
+    },
+
+    giveCoins(giver, wishes, longingId, amount, now = Date.now()) {
+      if (!whole(amount, 1, 1000)) return { error: 'Give at least 1 coin.' };
+      if (!wishes.trade) return { error: 'She does not understand trading yet.' };
+      const longing = wishes.longings.find((l) => l.id === longingId && l.kind === 'save');
+      if (!longing) return { error: 'She no longer longs for that.' };
+      return atomic(() => {
+        const used = get('SELECT coalesce(sum(amount), 0) AS n FROM coin_gifts WHERE day = ?', dayOf(now)).n;
+        const left = Math.max(0, wishes.coinLimit - used);
+        if (amount > left) return { error: left ? `There is only room for ${left} more today.` : 'No more coins can be given today.' };
+        if (!take(giver, amount)) return { error: 'You do not have enough coins.' };
+        note('spent', amount, now);
+        run('INSERT INTO coin_gifts (longing_id, account_id, from_name, amount, day) VALUES (?, ?, ?, ?, ?)',
+          longingId, giver, account(giver).display_name, amount, dayOf(now));
         return undefined;
       });
     },
@@ -470,7 +529,7 @@ function openTown(file) {
 
     members() {
       return all(`SELECT a.display_name, a.world_level, a.gerda_step, a.created_at,
-          (SELECT count(*) + count(l.gift_id) FROM letters l WHERE l.account_id = a.id AND l.secret = 0 AND l.removed = 0) AS interactions
+          (SELECT count(*) + count(l.gift_id) + count(l.longing_id) FROM letters l WHERE l.account_id = a.id AND l.secret = 0 AND l.removed = 0) AS interactions
         FROM accounts a WHERE a.points > 0 OR a.world_level = ?`, OWNER_LEVEL).map((a) => ({
         name: a.display_name, worldLevel: a.world_level, gerdaStep: a.gerda_step, since: a.created_at, interactions: a.interactions
       }));
@@ -499,16 +558,20 @@ function openTown(file) {
       return {
         places: all(`SELECT id, name, lat, lon, radius FROM places p WHERE removed = 0
           OR EXISTS (SELECT 1 FROM letters l WHERE l.place_id = p.id AND l.found_at IS NULL AND l.removed = 0)`),
+        coins: all('SELECT id, longing_id AS longingId, amount, from_name AS "from" FROM coin_gifts WHERE taken = 0 ORDER BY id')
+          .map((c) => ({ ...c })),
         letters: all(`${LETTERS} WHERE l.found_at IS NULL AND l.removed = 0 ORDER BY l.id`).map((l) => ({
           id: l.id, placeId: l.place_id, text: l.text, from: l.from_name, level: l.from_level, secret: Boolean(l.secret),
-          gift: l.gift ? { name: l.gift, description: l.gift_description, movements: JSON.parse(l.gift_movements) } : null
+          gift: l.longing_id ? { name: l.longing_name, longingId: l.longing_id }
+            : l.gift ? { name: l.gift, description: l.gift_description, movements: JSON.parse(l.gift_movements) } : null
         })),
         stalls: stallRows().map((s) => ({ id: s.account_id, placeId: s.place_id, spot: s.spot, owner: s.owner, level: s.level, ...looks(s) }))
       };
     },
 
     // Letters she has found, and places she often visits. Returns what is wrong, or null.
-    fromPi({ found = [], places }, now = Date.now()) {
+    fromPi({ found = [], places, coinsTaken = [] }, now = Date.now()) {
+      if (!Array.isArray(coinsTaken) || !coinsTaken.every((id) => whole(id, 1, Number.MAX_SAFE_INTEGER))) return 'coinsTaken must be a list of coin numbers';
       if (!Array.isArray(found) || !found.every((id) => whole(id, 1, Number.MAX_SAFE_INTEGER))) return 'found must be a list of letter numbers';
       if (places !== undefined) {
         const good = Array.isArray(places) && places.length <= 20 && places.every((p) => p && Number.isFinite(p.lat)
@@ -516,6 +579,7 @@ function openTown(file) {
         if (!good) return 'places must be at most 20 of { lat, lon, visits }';
         save('suggestions', places.map(({ lat, lon, visits }) => ({ lat, lon, visits })));
       }
+      for (const id of coinsTaken) run('UPDATE coin_gifts SET taken = 1 WHERE id = ?', id);
       for (const id of found) run('UPDATE letters SET found_at = ? WHERE id = ? AND found_at IS NULL', now, id);
       return null;
     },
@@ -570,6 +634,11 @@ function openTown(file) {
         const letter = get('SELECT * FROM letters WHERE id = ? AND removed = 0', id);
         if (!letter) return { error: 'No such letter' };
         if (!letter.found_at && letter.gift_id) run("UPDATE bought SET state = 'bag' WHERE id = ?", letter.gift_id);
+        // A longed-for thing that is not found is paid back. The letter itself is not.
+        if (!letter.found_at && letter.paid && account(letter.account_id)) {
+          give(letter.account_id, letter.paid);
+          note('new', letter.paid, Date.now());
+        }
         run('UPDATE letters SET removed = 1 WHERE id = ?', id);
         return undefined;
       });

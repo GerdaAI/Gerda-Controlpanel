@@ -168,7 +168,8 @@ async function loadBag() {
   bagItems = signedIn ? (await call('/api/bag')).items : [];
   const things = bagItems.map((t) => [t.item, `${t.name} (${t.count})`]);
   options('sell-item', things);
-  options('gift', [['', 'Nothing'], ...things]);
+  options('gift', [['', 'Nothing'], ...things,
+    ...(signedIn ? [...longingPrices.values()].map((l) => [`longing:${l.id}`, `Buy for her: ${l.text} (${coins(l.price)})`]) : [])]);
   $('sell-form').hidden = !signedIn || !bagItems.length;
   if (!signedIn) return $('bag').replaceChildren(el('p', {}, 'Sign in to see your backpack.'));
   if (!bagItems.length) return $('bag').replaceChildren(el('p', {}, 'Your backpack is empty.'));
@@ -268,6 +269,62 @@ function setUpStall() {
   });
 }
 
+let longingPrices = new Map();
+
+// Names and shields of those who have given, never how much.
+const giverList = (givers) => el('div', { class: 'givers' }, el('span', { class: 'muted' }, 'Given by'),
+  ...givers.map((g) => {
+    const shield = el('span', { class: 'mini', 'aria-hidden': 'true' });
+    shield.innerHTML = levelShield(g.level);
+    return el('span', { class: 'giver', title: WORLD_LEVELS[g.level - 1] }, shield, g.name);
+  }));
+
+function longingEntry(l, trade, left) {
+  const entry = el('article', { class: 'entry' },
+    el('div', { class: 'muted' }, l.kind === 'save' ? 'Something she is saving for' : 'Something that takes time'),
+    el('strong', { lang: 'en' }, l.text));
+  if (l.kind === 'practice') {
+    const fill = el('div');
+    fill.style.width = `${l.progress}%`;
+    entry.append(el('div', { class: 'meter-head' }, el('span', {}, 'How far she has come'), el('strong', {}, `${l.progress} %`)),
+      el('div', { class: 'bar' }, fill));
+    return entry;
+  }
+  entry.append(el('div', {}, l.price === null ? `She has saved ${coins(l.saved)}. It has no price yet.` : `She has saved ${l.saved} of ${coins(l.price)}.`));
+  if (l.onTheWay) entry.append(el('div', { class: 'muted' }, `${coins(l.onTheWay)} on the way to her.`));
+  if (l.sent) entry.append(el('div', { class: 'muted' }, 'Someone has sent it. She has not found it yet.'));
+  if (l.givers.length) entry.append(giverList(l.givers));
+  if (!signedIn) return entry;
+  if (trade && left) {
+    const field = el('input', { type: 'number', min: '1', max: String(left), value: '1', 'aria-label': `Coins for ${l.text}` });
+    entry.append(el('div', { class: 'giving' }, field, button('Give coins', async () => {
+      await act('longing-status', '/api/longings/give', { longing: l.id, amount: Number(field.value) }, () => 'Your coins are on the way.');
+    })));
+  } else {
+    entry.append(el('div', { class: 'muted' }, trade ? 'No more coins can be given today.' : 'She does not understand trading yet, so you cannot give coins.'));
+  }
+  if (l.price !== null && !l.sent) {
+    entry.append(button(`Buy it for ${coins(l.price)} and send it`, async () => {
+      $('gift').value = `longing:${l.id}`;
+      showTab('mail');
+      $('letter').focus();
+    }));
+  }
+  return entry;
+}
+
+// Strongest first, as the server sends them. One line when there is nothing at all.
+async function loadLongings() {
+  const { wants, longings, trade, left } = await call('/api/longings');
+  longingPrices = new Map(longings.filter((l) => l.kind === 'save' && l.price !== null && !l.sent).map((l) => [l.id, l]));
+  $('no-longing').hidden = Boolean(wants.length || longings.length);
+  $('longing-box').hidden = !longings.length;
+  $('want-box').hidden = !wants.length;
+  $('longings').replaceChildren(...longings.map((l) => longingEntry(l, trade, left)));
+  $('wants').replaceChildren(...wants.map((w) => el('li', { lang: 'en' }, w.text)));
+  await loadBag();
+}
+
 let letterPrice = 1;
 const day = (at) => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
@@ -301,7 +358,7 @@ async function loadEconomy() {
 
 // Everything that can change when someone signs in or does something.
 function refresh() {
-  for (const load of [loadShop, loadBag, loadStalls, loadSquare, loadLetters, loadRankings, loadEconomy]) load().catch(console.error);
+  for (const load of [loadShop, loadLongings, loadStalls, loadSquare, loadLetters, loadRankings, loadEconomy]) load().catch(console.error);
 }
 
 function svg(tag, attributes = {}, text) {
@@ -372,7 +429,7 @@ const levelShield = (level) => {
 
 function showAccount(me) {
   signedIn = Boolean(me);
-  for (const id of ['shop-status', 'stall-status', 'stall-saved', 'send-status']) $(id).textContent = '';
+  for (const id of ['shop-status', 'stall-status', 'stall-saved', 'send-status', 'longing-status']) $(id).textContent = '';
   $('account').hidden = !me;
   $('visitor').hidden = Boolean(me);
   if (!me) {
@@ -451,26 +508,6 @@ const logEntry = (time, thought, why) => el('article', { class: 'entry' },
 const when = (at) => new Date(at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const liveEntry = (e) => logEntry(`${when(e.at)} · ${e.did}`, e.said, e.why);
 
-// Strongest first, as the server sends them. One line when there is nothing at all.
-function showWishes({ wants = [], longings = [] }) {
-  $('no-longing').hidden = Boolean(wants.length || longings.length);
-  $('longing-box').hidden = !longings.length;
-  $('want-box').hidden = !wants.length;
-  $('longings').replaceChildren(...longings.map((l) => {
-    const entry = el('article', { class: 'entry' },
-      el('div', { class: 'muted' }, l.kind === 'save' ? 'Something she is saving for' : 'Something that takes time'),
-      el('strong', { lang: 'en' }, l.text));
-    if (l.kind === 'practice') {
-      const fill = el('div');
-      fill.style.width = `${l.progress}%`;
-      entry.append(el('div', { class: 'meter-head' }, el('span', {}, 'How far she has come'), el('strong', {}, `${l.progress} %`)),
-        el('div', { class: 'bar' }, fill));
-    }
-    return entry;
-  }));
-  $('wants').replaceChildren(...wants.map((w) => el('li', { lang: 'en' }, w.text)));
-}
-
 const amount = (n) => n.toLocaleString('en-GB');
 const plural = (n, word) => `${amount(n)} ${word}${n === 1 ? '' : 's'}`;
 const LEVELS = { everyday: 'Everyday things', deep: 'Harder things' };
@@ -492,7 +529,6 @@ function showTokens(rows = []) {
 
 function showWorld(world) {
   if (!world.updatedAt) return;
-  showWishes(world);
   showTokens(world.tokens);
   const latest = world.log[0];
   $('now-thought').textContent = latest?.said ? `"${latest.said}"` : '';
@@ -532,9 +568,12 @@ function start() {
     });
   }
   $('send-button').addEventListener('click', async () => {
+    const chosen = $('gift').value;
+    const longing = chosen.startsWith('longing:') ? chosen.slice('longing:'.length) : null;
     const body = {
       place: Number($('place').value), text: $('letter').value, price: letterPrice,
-      gift: $('gift').value ? Number($('gift').value) : null
+      gift: chosen && !longing ? Number(chosen) : null,
+      ...(longing ? { longing, thingPrice: longingPrices.get(longing)?.price } : {})
     };
     const sent = await act('send-status', '/api/letters', body, () => 'The letter is on its way.');
     if (sent) $('letter').value = '';
