@@ -1,10 +1,12 @@
 // Draws the still picture and the clips from Gerda-Server. One unit is one metre.
 // Most of it is the same drawing code as in her own 3D view (Gerda-Server, web/gerda.js).
 import * as THREE from "./vendor/three.min.js";
+import { home as newHome, POND, YARD } from "./home.js";
+import { sky, screen } from "./look.js";
 
 const COLOURS = {
   skin: 0xd9a583, hair: 0x3b2418, cloth: 0xb3a99a, wrap: 0x9d9384,
-  eye: 0x2a1c18, lip: 0xa8625a, ground: 0x8f8a6a, tuft: 0x6f7650,
+  eye: 0x2a1c18, lip: 0xa8625a, ground: 0x768052, tuft: 0x6a7a45,
 };
 
 // ---------- materials ----------
@@ -173,27 +175,18 @@ function gerda() {
 
 const scene = new THREE.Scene();
 
-const sky = document.createElement("canvas");
-sky.width = 2;
-sky.height = 256;
-const paint = sky.getContext("2d");
-const shade = paint.createLinearGradient(0, 0, 0, 256);
-shade.addColorStop(0, "#9d7fa6");
-shade.addColorStop(0.55, "#d9a9b0");
-shade.addColorStop(0.75, "#efd6c4");
-shade.addColorStop(1, "#efd6c4");
-paint.fillStyle = shade;
-paint.fillRect(0, 0, 2, 256);
-scene.background = new THREE.CanvasTexture(sky);
-scene.background.colorSpace = THREE.SRGBColorSpace;
-scene.fog = new THREE.Fog(0xe4c3bc, 9, 30);
+const heavens = sky();
+heavens.set(1);
+scene.background = heavens.texture;
+scene.fog = new THREE.Fog(0xc2cdd0, 9, 30);
 
-const around = new THREE.HemisphereLight(0xfff1e6, 0x5b4a63, 2.0);
+const around = new THREE.HemisphereLight(0xdbe8fa, 0x8a7a52, 2.4);
 scene.add(around);
-const sun = new THREE.DirectionalLight(0xffe2c4, 1.9);
+const sun = new THREE.DirectionalLight(0xffe2b4, 2.4);
 sun.position.set(2.5, 4, 3);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.bias = -0.0006;
 Object.assign(sun.shadow.camera, { left: -2.5, right: 2.5, top: 3, bottom: -1 });
 scene.add(sun);
 
@@ -347,30 +340,14 @@ renderer.shadowMap.enabled = true;
 
 const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
 const picture = new THREE.WebGLRenderTarget(1, 1, { samples: 4 });
-const dots = new THREE.ShaderMaterial({
-  uniforms: { picture: { value: picture.texture }, cell: { value: 2 } },
-  vertexShader: `varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
-  fragmentShader: `
-    uniform sampler2D picture;
-    uniform float cell;
-    varying vec2 at;
-    float two(vec2 p) { return fract(p.x / 2.0 + p.y * p.y * 0.75); }
-    float pattern(vec2 p) { p = floor(p); return two(floor(p / 2.0)) * 0.25 + two(p); }
-    void main() {
-      vec3 light = texture2D(picture, at).rgb;
-      vec3 colour = mix(light * 12.92, 1.055 * pow(light, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, light));
-      vec2 square = gl_FragCoord.xy / cell;
-      colour = floor(colour * 6.0 + pattern(square)) / 6.0;
-      float dot = smoothstep(0.35, 0.65, length(fract(square / 2.0) - 0.5));
-      gl_FragColor = vec4(mix(colour, colour * vec3(0.80, 0.74, 0.86), dot * 0.6), 1.0);
-    }`,
-});
+const glass = screen(picture.texture);
 const sheet = new THREE.Scene();
-sheet.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), dots));
+sheet.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), glass));
 const flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
-const NIGHT = { sky: new THREE.Color(0x3a3f6b), fog: new THREE.Color(0x2b2a45) };
-const DAY = { sky: new THREE.Color(0xffffff), fog: scene.fog.color.clone() };
+const hue = colour => new THREE.Color(colour);
+const NIGHT = { above: hue(0x9fbcea), below: hue(0x6a5a38), sun: hue(0xffcb85), fog: hue(0x9fb0b6) };
+const DAY = { above: hue(0xdbe8fa), below: hue(0x8a7a52), sun: hue(0xffe2b4), fog: hue(0xc2cdd0) };
 const DOOR_OUT = { east: 0, north: -3.8 };  // just outside the opening, to the south
 const gap = (a, b) => Math.hypot(a.east - b.east, a.north - b.north);
 const home = at => Math.hypot(at.east, at.north);
@@ -412,14 +389,70 @@ function wetAt(east, north) {
 function groundColour(name) {
   name = name.toLowerCase();
   if (name.includes("vatten")) return 0x5c7fa6;
-  if (name.includes("torv") || name.includes("gyttja")) return 0x6b5a45;
-  if (name.includes("sand") || name.includes("grus") || name.includes("isälv")) return 0xc2aa7a;
-  if (["lera", "silt", "morän"].some(word => name.includes(word))) return 0x98906c;
-  return 0x8f8a6a;
+  if (name.includes("torv") || name.includes("gyttja")) return 0x5f6340;
+  if (name.includes("sand") || name.includes("grus") || name.includes("isälv")) return 0xa89c68;
+  if (["lera", "silt", "morän"].some(word => name.includes(word))) return 0x748048;
+  return 0x768052;
 }
 
 const speckle = speckled(0xffffff, 0.25, [1, 1]).map;
 const earth = new THREE.MeshLambertMaterial({ map: speckle, vertexColors: true });
+
+// Where her pond is, the ground is left out, so that it can mirror.
+const pond = { near: { value: 0 }, inverse: { value: new THREE.Matrix4() } };
+function holed(material) {
+  material.onBeforeCompile = shader => {
+    shader.uniforms.pondNear = pond.near;
+    shader.uniforms.pondInverse = pond.inverse;
+    shader.vertexShader = "varying vec3 onLand;\n" + shader.vertexShader.replace("#include <project_vertex>",
+      "#include <project_vertex>\nonLand = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+    shader.fragmentShader = `varying vec3 onLand; uniform float pondNear; uniform mat4 pondInverse;\n` +
+      shader.fragmentShader.replace("void main() {", `void main() {
+        if (pondNear > 0.5) {
+          vec3 q = (pondInverse * vec4(onLand, 1.0)).xyz;
+          vec2 u = (q.xz - vec2(${POND.x.toFixed(2)}, ${POND.z.toFixed(2)})) / vec2(${POND.rx.toFixed(2)}, ${POND.rz.toFixed(2)});
+          float a = atan(u.y, u.x);
+          if (length(u) < 1.0 + 0.12 * sin(3.0 * a + 1.0) + 0.07 * sin(5.0 * a)) discard;
+        }`);
+  };
+  return material;
+}
+holed(earth);
+holed(ground.material);
+
+// Her house, where the land says it stands.
+let house = null, houseMonth = 0, houseAt = null, atHouse = false;
+function build(data) {
+  houseAt = data.house || null;
+  if (house && (!houseAt || houseMonth !== data.month)) { world.remove(house.group); house = null; }
+  if (!houseAt) return;
+  if (!house) {
+    const across = 2 * data.half / data.step + 1;
+    const near = value => Math.max(0, Math.min(across - 1, Math.round((value + data.half) / data.step)));
+    const under = data.ground[near(houseAt[1] - data.at[1]) * across + near(houseAt[0] - data.at[0])];
+    house = newHome(data.month, groundColour(data.names[under]), speckle);
+    houseMonth = data.month;
+    world.add(house.group);
+  }
+  house.group.position.copy(place(...houseAt));
+}
+
+// Near the house the sun's shadows reach further, and the pond is open.
+function nearHouse() {
+  const near = !!house && !!shown && Math.hypot(shown.east - houseAt[0], shown.north - houseAt[1]) < 90;
+  if (house) house.group.visible = near;
+  pond.near.value = near ? 1 : 0;
+  if (near) {
+    house.group.updateWorldMatrix(true, false);
+    pond.inverse.value.copy(house.group.matrixWorld).invert();
+  }
+  if (near === atHouse) return;
+  atHouse = near;
+  Object.assign(sun.shadow.camera, near ? { left: -18, right: 18, top: 20, bottom: -12.6 }
+                                        : { left: -2.5, right: 2.5, top: 3, bottom: -1 });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.position.set(2.5, 4, 3).multiplyScalar(near ? 7 : 1);
+}
 
 function groundMesh(data) {
   const across = 2 * data.half / data.step + 1;
@@ -711,20 +744,27 @@ function clearView() {
   }
 }
 
-function sunAndSky() {
+function sunAndSky(time) {
   daylight += (wanted - daylight) * 0.03;
-  around.intensity = 0.55 + 1.45 * daylight;
-  sun.intensity = 0.15 + 1.75 * daylight;
-  scene.backgroundIntensity = 0.12 + 0.88 * daylight;
+  const night = 1 - daylight;
+  heavens.set(daylight);
+  around.color.copy(NIGHT.above).lerp(DAY.above, daylight);
+  around.groundColor.copy(NIGHT.below).lerp(DAY.below, daylight);
+  around.intensity = 1.55 + 0.85 * daylight;
+  sun.color.copy(NIGHT.sun).lerp(DAY.sun, daylight);
+  sun.intensity = 2.2 + 0.2 * daylight;
   scene.fog.color.copy(NIGHT.fog).lerp(DAY.fog, daylight);
-  scene.fog.near = inCave ? 9 : 25;
-  scene.fog.far = inCave ? 30 : 90;
+  scene.fog.near = inCave ? 9 : 30;
+  scene.fog.far = inCave ? 30 : 130;
   doorway.intensity = inCave ? 1.2 + 9 * daylight : 0;
   doorway.color.setHex(0x8f9be0).lerp(new THREE.Color(0xfff0d8), daylight);
   if (inCave) {  // dimmer under the earth, but she can still be seen at night
     around.intensity = 0.6 + 0.7 * daylight;
     sun.intensity = 0.25 + 0.55 * daylight;
   }
+  glass.uniforms.night.value = night;
+  nearHouse();
+  if (atHouse) house.burn(night, time);
 }
 
 function pose() {
@@ -789,7 +829,8 @@ function walk(time) {
     const x = wrapped(clump.userData.x + shown.east), z = wrapped(clump.userData.z - shown.north);
     clump.position.set(x, 0, z);
     const east = shown.east - x, north = shown.north + z;  // where it grows
-    clump.visible = Math.hypot(east, north) > WIDE + 0.4 && !wetAt(east, north);
+    clump.visible = Math.hypot(east, north) > WIDE + 0.4 && !wetAt(east, north) &&
+      !(houseAt && Math.hypot(east - houseAt[0], north - houseAt[1]) < YARD);
   }
   clearView();
 }
@@ -807,7 +848,8 @@ function resize() {
   renderer.setPixelRatio(ratio);
   renderer.setSize(wide, high, false);
   picture.setSize(wide * ratio, high * ratio);
-  dots.uniforms.cell.value = 1.5 * ratio;
+  glass.uniforms.size.value.set(wide * ratio, high * ratio);
+  glass.uniforms.ratio.value = ratio;
   camera.aspect = wide / high;
   camera.updateProjectionMatrix();
 }
@@ -830,7 +872,7 @@ function render(time) {
   if (!box.offsetParent) { before = time; return; }
   walk(time);
   pose();
-  sunAndSky();
+  sunAndSky(time);
   const middle = asleep ? 0.25 : 1.05;
   const lean = inCave ? Math.min(tilt, 0.55) : tilt;
   let far = inCave ? Math.min(away, 2.9) : away;
@@ -873,9 +915,11 @@ function lay(ground, month) {
   land = ground;
   if (ground) {
     draw({ ...ground, month });
+    build({ ...ground, month });
   } else {
     drawn.clear();
     tall = [];
+    build({});
   }
 }
 

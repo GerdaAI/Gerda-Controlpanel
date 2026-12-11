@@ -28,7 +28,10 @@ function land(l) {
     && Array.isArray(l.ground) && l.ground.length === across * across
     && l.ground.every((i) => whole(i, 0, l.names.length - 1))
     && list(l.plants, 6000, plant);
-  return good ? { at: l.at, half: l.half, step: l.step, names: l.names, ground: l.ground, plants: l.plants } : null;
+  if (!good) return null;
+  // Where her house stands, in metres from her cave. Left out by an older Gerda-Server.
+  const house = pair(l.house) ? { house: l.house } : {};
+  return { at: l.at, half: l.half, step: l.step, names: l.names, ground: l.ground, plants: l.plants, ...house };
 }
 
 // A missing land is allowed, a broken one is not.
