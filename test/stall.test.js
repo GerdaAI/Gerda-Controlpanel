@@ -41,6 +41,11 @@ test('a member builds a stall from the lists; the square and the Pi see it', asy
     assert.deepEqual(free, [2, 3, 4, 5]);
 
     // The owner gives the place a single spot: the one who is there stays.
+    // A place can have no stalls at all: it is then not offered.
+    const cave = { name: "Gerda's cave", lat: 55.721, lon: 13.233, radius: 20, spots: 0 };
+    assert.equal((await post('/admin/api/place', cave, { 'Remote-User': 'owner' })).status, 200);
+    const offered = (await (await fetch(`${url}/api/stalls`, { headers: second })).json()).places;
+    assert.ok(!offered.some((p) => p.name === cave.name));
     const square = { id: 2, name: 'The market square', lat: 55.7, lon: 13.2, radius: 20, spots: 1 };
     assert.equal((await post('/admin/api/place', square, { 'Remote-User': 'owner' })).status, 200);
     assert.equal((await post('/api/stall', stall, cookie)).status, 200);

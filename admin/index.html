@@ -11,8 +11,16 @@
 <body>
 <div class="wrap">
   <header><h1>Gerda</h1><a href="/">Back to the site</a></header>
+  <nav class="sorts" id="admin-tabs" aria-label="Admin pages">
+    <button type="button" data-id="shop">Shop</button>
+    <button type="button" data-id="places">Places</button>
+    <button type="button" data-id="letters">Letters</button>
+    <button type="button" data-id="highlights">Highlights</button>
+    <button type="button" data-id="citizens">Citizens</button>
+    <button type="button" data-id="log">Log</button>
+  </nav>
   <main>
-    <section class="perg">
+    <section class="perg" data-tab="shop" hidden>
       <h2>Shop</h2>
       <div id="item-message" role="status"></div>
       <form id="item-form" class="item-form">
@@ -39,7 +47,7 @@
         </table>
       </div>
     </section>
-    <section class="perg">
+    <section class="perg" data-tab="places" hidden>
       <h2>Places</h2>
       <div id="place-message" role="status"></div>
       <form id="place-form" class="item-form">
@@ -47,7 +55,7 @@
         <label>Name <input id="place-name" maxlength="40" required></label>
         <label>Coordinates <input id="place-position" placeholder="55.7040, 13.1936" required></label>
         <label>Gerda senses letters within (metres) <input id="place-radius" type="number" min="1" max="1000" value="20" required></label>
-        <label>Stall spots <input id="place-spots" type="number" min="1" max="100" value="5" required></label>
+        <label>Stall spots <input id="place-spots" type="number" min="0" max="100" value="5" required></label>
         <div class="give">
           <button type="submit" class="action">Save</button>
           <button type="button" class="action" id="place-cancel" hidden>Cancel</button>
@@ -61,7 +69,7 @@
         </table>
       </div>
     </section>
-    <section class="perg">
+    <section class="perg" data-tab="letters" hidden>
       <h2>Letters</h2>
       <div id="letter-message" role="status"></div>
       <form id="secret-form" class="item-form">
@@ -84,7 +92,7 @@
         </table>
       </div>
     </section>
-    <section class="perg">
+    <section class="perg" data-tab="highlights" hidden>
       <h2>Highlights</h2>
       <div id="clip-message" role="status"></div>
       <div class="muted">The five newest clips are kept. A saved one stays for good. Watch them in the Highlights tab on the site.</div>
@@ -95,13 +103,13 @@
         </table>
       </div>
     </section>
-    <section class="perg">
+    <section class="perg" data-tab="log" hidden>
       <h2>Gerda's log</h2>
       <div id="log-message" role="status"></div>
       <div class="muted">Removes everything she has said and done from the public site. It cannot be undone.</div>
       <div class="give"><button type="button" class="action" id="log-clear">Empty the log</button></div>
     </section>
-    <section class="perg">
+    <section class="perg" data-tab="citizens" hidden>
       <h2>Citizens</h2>
       <div id="message" role="status"></div>
       <div class="scroll">

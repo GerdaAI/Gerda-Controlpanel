@@ -411,6 +411,7 @@ function openTown(file) {
       return {
         parts: STALL_PARTS,
         places: all('SELECT id, name, spots FROM places WHERE removed = 0 ORDER BY name')
+          .filter((p) => p.spots > 0 || mine?.place_id === p.id)
           .map((p) => ({ id: p.id, name: p.name, free: free(p) })),
         mine: mine ? { place: mine.place_id, spot: mine.spot, ...stallParts(mine) } : null,
         stalls: rows.map((s) => ({ owner: s.owner, level: s.level, place: s.place, spot: s.spot, mine: s === mine, ...stallParts(s), look: looks.of(s.account_id) }))
@@ -610,7 +611,7 @@ function openTown(file) {
       if (!name) return { error: 'Name: 1 to 40 characters' };
       if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return { error: 'Coordinates like 55.7040, 13.1936' };
       if (!whole(radius, 1, 1000)) return { error: 'Distance: 1 to 1000 metres' };
-      if (spots !== undefined && !whole(spots, 1, 100)) return { error: 'Stall spots: 1 to 100' };
+      if (spots !== undefined && !whole(spots, 0, 100)) return { error: 'Stall spots: 0 to 100' };
       if (id === null || id === undefined) {
         run('INSERT INTO places (name, lat, lon, radius, spots) VALUES (?, ?, ?, ?, ?)', name, lat, lon, radius, spots ?? SPOTS);
         return { ok: true };

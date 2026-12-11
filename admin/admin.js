@@ -5,6 +5,22 @@ const WORLD_LEVELS = ['Loner', 'Crofter', 'Farmer', 'Apprentice', 'Journeyman', 
 
 const $ = (id) => document.getElementById(id);
 
+// One page at a time. The address remembers it, so a reload stays there.
+function showTab(id) {
+  const tabs = [...$('admin-tabs').children];
+  const chosen = tabs.some((tab) => tab.dataset.id === id) ? id : tabs[0].dataset.id;
+  for (const tab of tabs) tab.setAttribute('aria-pressed', tab.dataset.id === chosen);
+  for (const section of document.querySelectorAll('section[data-tab]')) section.hidden = section.dataset.tab !== chosen;
+}
+
+for (const tab of $('admin-tabs').children) {
+  tab.addEventListener('click', () => {
+    window.history.replaceState(null, '', `#${tab.dataset.id}`);
+    showTab(tab.dataset.id);
+  });
+}
+showTab(window.location.hash.slice(1));
+
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
   for (const [key, value] of Object.entries(props)) node.setAttribute(key, value);
@@ -160,7 +176,7 @@ function fillPlace(place) {
   $('place-name').value = place.name || '';
   $('place-position').value = `${place.lat}, ${place.lon}`;
   $('place-radius').value = place.radius || 20;
-  $('place-spots').value = place.spots || 5;
+  $('place-spots').value = place.spots ?? 5;
   $('place-name').focus();
 }
 
