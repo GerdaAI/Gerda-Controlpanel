@@ -4,6 +4,7 @@ const TABS = [
   ['now', 'Now', '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'],
   ['high', 'Highlights', '<path d="M5 4h14v16H5zM10 9l5 3-5 3z"/>'],
   ['map', 'Map', '<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/>'],
+  ['paper', 'Paper', '<path d="M5 3h11l3 3v15H5zM8 9h8M8 13h8M8 17h5"/>'],
   ['log', 'Log', '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'],
   ['diary', 'Diary', '<path d="M4 19V5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0 0 4h14v-4"/>'],
   ['int', 'Interests', '<path d="M12 3l2.6 5.6 6 .7-4.4 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.4 9.3l6-.7z"/>'],
@@ -173,8 +174,9 @@ function options(id, list) {
 async function loadBag() {
   bagItems = signedIn ? (await call('/api/bag')).items : [];
   const things = bagItems.map((t) => [t.item, `${t.name} (${t.count})`]);
+  const sendable = bagItems.filter((t) => !t.share).map((t) => [t.item, `${t.name} (${t.count})`]);
   options('sell-item', things);
-  options('gift', [['', 'Nothing'], ...things,
+  options('gift', [['', 'Nothing'], ...sendable,
     ...(signedIn ? [...longingPrices.values()].map((l) => [`longing:${l.id}`, `Buy for her: ${l.text} (${coins(l.price)})`]) : [])]);
   $('sell-form').hidden = !signedIn || !bagItems.length;
   if (!signedIn) return $('bag').replaceChildren(el('p', {}, 'Sign in to see your backpack.'));
@@ -414,8 +416,52 @@ async function loadEconomy() {
 }
 
 // Everything that can change when someone signs in or does something.
+/* The paper */
+
+let paperState = null;
+
+async function loadPaper() {
+  const p = await call('/api/paper');
+  paperState = p;
+  $('paper-standing').textContent = p.standing;
+  $('paper-count').textContent = `${p.subscribers} ${p.subscribers === 1 ? 'subscriber' : 'subscribers'}`;
+  $('paper-fee').textContent = `${coins(p.fee)} a week, taken when the paper comes. If none has come by Sunday evening, it is taken anyway.`;
+  $('paper-subscribe').hidden = !signedIn;
+  $('paper-subscribe').textContent = p.subscribed ? 'Stop subscribing' : 'Subscribe';
+  const { left, total, price, owned } = p.shares;
+  $('share-left').textContent = left ? `${left} of ${total} shares are free.` : 'All shares are taken.';
+  $('share-owned').textContent = owned ? `You own ${owned}.` : '';
+  $('share-buy').hidden = !signedIn || !left;
+  $('share-buy').textContent = `Buy a share for ${coins(price)}`;
+  $('review-form').hidden = !owned;
+  const waiting = p.reviewFrom > Date.now();
+  $('review-form').querySelector('button').disabled = waiting;
+  $('review-wait').textContent = waiting ? `You can send the next one from ${when(p.reviewFrom)}.` : '';
+  $('issues').replaceChildren(...(p.issues.length ? p.issues.map((issue) => el('article', { class: 'entry issue', lang: 'en' },
+    el('div', { class: 'muted' }, when(issue.at)), el('h3', {}, issue.title), el('div', { class: 'issue-text' }, issue.text)))
+    : [el('p', {}, signedIn ? 'You have no issues yet.' : 'Sign in and subscribe to read the paper.')]));
+}
+
+function setUpPaper() {
+  const reload = () => loadPaper().catch(console.error);
+  $('paper-subscribe').addEventListener('click', async () => {
+    const on = !paperState.subscribed;
+    await act('paper-status', '/api/paper/subscribe', { on }, () => (on ? 'You are a subscriber.' : 'You have stopped subscribing.'));
+    reload();
+  });
+  $('share-buy').addEventListener('click', async () => {
+    if (await act('share-status', '/api/paper/share', { price: paperState.shares.price }, () => 'The share is yours.')) loadBag().catch(console.error);
+    reload();
+  });
+  $('review-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (await act('share-status', '/api/paper/review', { text: $('review').value }, () => 'The review is on its way.')) $('review').value = '';
+    reload();
+  });
+}
+
 function refresh() {
-  for (const load of [loadShop, loadLongings, loadLook, loadStalls, loadSquare, loadLetters, loadRankings, loadEconomy]) load().catch(console.error);
+  for (const load of [loadShop, loadLongings, loadLook, loadStalls, loadSquare, loadLetters, loadRankings, loadEconomy, loadPaper]) load().catch(console.error);
 }
 
 function svg(tag, attributes = {}, text) {
@@ -487,7 +533,7 @@ const levelShield = (level) => {
 function showAccount(me) {
   signedIn = Boolean(me);
   myLevel = me ? me.worldLevel : 0;
-  for (const id of ['shop-status', 'stall-status', 'stall-saved', 'send-status', 'longing-status', 'look-saved']) $(id).textContent = '';
+  for (const id of ['shop-status', 'stall-status', 'stall-saved', 'send-status', 'longing-status', 'look-saved', 'paper-status', 'share-status']) $(id).textContent = '';
   $('account').hidden = !me;
   $('visitor').hidden = Boolean(me);
   if (!me) {
@@ -784,6 +830,7 @@ function start() {
   setUpAccount();
   setUpStall();
   setUpLook();
+  setUpPaper();
 }
 
 start();

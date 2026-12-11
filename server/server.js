@@ -9,6 +9,7 @@ const { openShop, MOVEMENTS } = require('./shop');
 const { openTown } = require('./town');
 const { openPictures } = require('./pictures');
 const { openAtlas } = require('./atlas');
+const { openPaper } = require('./paper');
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -34,8 +35,9 @@ function createServer({ dataDir, adminUsers = [], piKey = '', siteDir = path.joi
   town.tidy();
   const pictures = openPictures(path.join(dataDir, 'gerda.db'));
   const atlas = openAtlas(path.join(dataDir, 'gerda.db'));
+  const paper = openPaper(path.join(dataDir, 'gerda.db'));
   const hourly = setInterval(() => {
-    try { town.tidy(); } catch (error) { console.error(error); }
+    try { town.tidy(); paper.settle(); } catch (error) { console.error(error); }
   }, 60 * 60 * 1000);
   hourly.unref();
   const created = new Map(); // address -> times of new accounts, kept in memory
@@ -181,8 +183,10 @@ function createServer({ dataDir, adminUsers = [], piKey = '', siteDir = path.joi
       if (wrong) return send(res, 400, { error: wrong });
       pictures.receive(sent);
       atlas.receive(sent);
-      return send(res, 200, { ...result, ...town.forPi() });
+      paper.fromPi(sent);
+      return send(res, 200, { ...result, ...town.forPi(), ...paper.forPi() });
     }
+    if (req.method === 'GET' && route === '/api/paper') return send(res, 200, paper.read(accounts.idFromToken(token(req))));
     if (req.method === 'GET' && route === '/api/map') return send(res, 200, atlas.read());
     if (req.method === 'GET' && route === '/api/pictures') return send(res, 200, pictures.read());
     if (req.method === 'GET' && route === '/api/clip') {
@@ -207,7 +211,7 @@ function createServer({ dataDir, adminUsers = [], piKey = '', siteDir = path.joi
     if (req.method === 'GET' && route === '/api/shop') return send(res, 200, { items: shop.forSale() });
     if (req.method === 'GET' && route === '/api/bag') {
       const owner = accounts.idFromToken(token(req));
-      return owner ? send(res, 200, { items: shop.bag(owner) }) : send(res, 401, { error: 'Sign in first.' });
+      return owner ? send(res, 200, { items: shop.bag(owner).map((t) => (paper.isShare(t.item) ? { ...t, share: true } : t)) }) : send(res, 401, { error: 'Sign in first.' });
     }
     if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
     const data = await body(req, res);
@@ -242,6 +246,7 @@ function createServer({ dataDir, adminUsers = [], piKey = '', siteDir = path.joi
     const member = {
       '/api/letters': (me) => {
         // Name and price of a longed-for thing come from Gerda-Server, never from the browser.
+        if (paper.isShare(data.gift)) return { error: 'A share cannot be sent.' };
         if (!data.longing) return town.send(me, { ...data, thing: null });
         const thing = world.wishes().longings.find((l) => l.id === data.longing && l.kind === 'save');
         if (!thing || thing.price === null) return { error: 'It cannot be bought right now.' };
@@ -249,6 +254,9 @@ function createServer({ dataDir, adminUsers = [], piKey = '', siteDir = path.joi
         return town.send(me, { ...data, gift: null, thing });
       },
       '/api/longings/give': (me) => town.giveCoins(me, world.wishes(), data.longing, data.amount),
+      '/api/paper/subscribe': (me) => paper.subscribe(me, data.on === true),
+      '/api/paper/share': (me) => paper.buyShare(me, data.price),
+      '/api/paper/review': (me) => paper.review(me, data.text),
       '/api/stall': (me) => town.saveStall(me, data),
       '/api/look': (me) => town.saveLook(me, data),
       '/api/square/sell': (me) => town.sellItem(me, data.item, data.price),
@@ -297,7 +305,7 @@ function createServer({ dataDir, adminUsers = [], piKey = '', siteDir = path.joi
     if (route.startsWith('/admin/')) return file(req, res, route.slice('/admin'.length), adminDir);
     return file(req, res, route);
   });
-  server.on('close', () => { clearInterval(hourly); accounts.close(); world.close(); shop.close(); town.close(); pictures.close(); atlas.close(); });
+  server.on('close', () => { clearInterval(hourly); accounts.close(); world.close(); shop.close(); town.close(); pictures.close(); atlas.close(); paper.close(); });
   return server;
 }
 

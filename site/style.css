@@ -168,3 +168,8 @@ details.perg { display: block; }
 .old-map .spot:hover path, .old-map .spot:focus-visible path { fill: #E0B000; }
 .old-map .her { fill: #B3202A; pointer-events: none; }
 .old-map .her circle { stroke: #F1E6CD; stroke-width: 3; }
+
+/* The paper */
+.issue-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+#review-form label { display: block; }
+#review-form textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; }

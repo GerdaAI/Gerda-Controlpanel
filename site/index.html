@@ -90,6 +90,33 @@
   <article class="entry" id="map-about" role="status">Choose a place on the map.</article>
 </section>
 
+<div data-tab="paper" class="stack" hidden>
+  <section class="perg form">
+    <h2>The paper</h2>
+    <div class="muted">Gerda writes and prints it by hand, at most once a week.</div>
+    <div><strong id="paper-standing"></strong></div>
+    <div id="paper-count"></div>
+    <div id="paper-fee"></div>
+    <button type="button" class="action" id="paper-subscribe" hidden></button>
+    <div role="status" id="paper-status"></div>
+  </section>
+  <section class="perg form">
+    <h2>Shares</h2>
+    <div id="share-left"></div>
+    <div id="share-owned" class="muted"></div>
+    <button type="button" class="action" id="share-buy" hidden></button>
+    <div class="muted">A shareholder may send one review every other week. You can sell your share at the square.</div>
+    <form id="review-form" class="form" hidden>
+      <label for="review">Your review of the work, and what you expect of those who work there</label>
+      <textarea id="review" rows="5" maxlength="500" required></textarea>
+      <button type="submit" class="action">Send the review</button>
+      <div id="review-wait" class="muted"></div>
+    </form>
+    <div role="status" id="share-status"></div>
+  </section>
+  <section class="perg"><h2>Your issues</h2><div id="issues"></div></section>
+</div>
+
 <section data-tab="log" class="perg" hidden><h2>The log</h2><div id="log">Nothing yet.</div></section>
 
 <section data-tab="diary" class="perg" hidden><h2>The diary</h2><div id="diary"></div></section>

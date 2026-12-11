@@ -175,6 +175,20 @@ Fliken Map ritar en egen karta av punkterna. Punkter och texter ändras på admi
 - Trasiga eller utelämnade positioner hoppas över utan att anropet stoppas.
 - I `snapshot.land` och `clips[].land` kan `house: [öst, nord]` (meter från grottan) skickas. Då ritas huset med fönster och lyktor.
 
+## Tidningen
+
+Fliken Paper. Reglerna finns i `server/paper.js`. En vecka slutar söndag 20.00, svensk tid.
+
+`POST /api/pi` tar även, valfritt:
+
+```json
+{ "paper": { "id": "2026-w50", "title": "...", "text": "..." }, "salaryTaken": [1], "grumblesTaken": [1] }
+```
+
+- `paper`: ett nytt nummer. `id` högst 64 tecken, `title` högst 200, `text` högst 20000. Högst ett per vecka, skicka om tills anropet lyckats.
+- Svaret har `salary`: `{ id, coins }` (lön, utanför gränsen för mynt per dag) och `grumbles`: `{ id, text }`. Båda skickas tills Pi:n kvitterat.
+- Andelsägarnas recensioner kommer som vanliga brev i `letters`, på platsen Liberiet.
+
 ## Köra lokalt (Node 24)
 
 ```sh
