@@ -8,6 +8,7 @@ const { openWorld } = require('./world');
 const { openShop, MOVEMENTS } = require('./shop');
 const { openTown } = require('./town');
 const { openPictures } = require('./pictures');
+const { openAtlas } = require('./atlas');
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -32,6 +33,7 @@ function createServer({ dataDir, adminUsers = [], piKey = '', siteDir = path.joi
   const town = openTown(path.join(dataDir, 'gerda.db'));
   town.tidy();
   const pictures = openPictures(path.join(dataDir, 'gerda.db'));
+  const atlas = openAtlas(path.join(dataDir, 'gerda.db'));
   const hourly = setInterval(() => {
     try { town.tidy(); } catch (error) { console.error(error); }
   }, 60 * 60 * 1000);
@@ -91,6 +93,7 @@ function createServer({ dataDir, adminUsers = [], piKey = '', siteDir = path.joi
     const items = () => ({ items: shop.list(), movements: MOVEMENTS });
     if (req.method === 'GET' && route === '/admin/api/items') return send(res, 200, items());
     if (req.method === 'GET' && route === '/admin/api/town') return send(res, 200, town.admin());
+    if (req.method === 'GET' && route === '/admin/api/map') return send(res, 200, atlas.read());
     if (req.method === 'GET' && route === '/admin/api/clips') return send(res, 200, { clips: pictures.read().clips });
     if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
     const data = await body(req, res);
@@ -106,6 +109,12 @@ function createServer({ dataDir, adminUsers = [], piKey = '', siteDir = path.joi
       const removed = world.clearLog();
       console.log(`admin ${req.headers['remote-user']}: ${route} ${removed} rows`);
       return send(res, 200, { removed });
+    }
+    if (route === '/admin/api/map/point' || route === '/admin/api/map/point/remove') {
+      const result = route.endsWith('remove') ? atlas.remove(id) : atlas.save(data);
+      if (result.error) return send(res, 400, result);
+      console.log(`admin ${req.headers['remote-user']}: ${route} ${id ?? data.name}`);
+      return send(res, 200, atlas.read());
     }
     const townData = () => ({ ...town.admin() });
     const townChanges = {
@@ -171,8 +180,10 @@ function createServer({ dataDir, adminUsers = [], piKey = '', siteDir = path.joi
       const wrong = town.fromPi(sent);
       if (wrong) return send(res, 400, { error: wrong });
       pictures.receive(sent);
+      atlas.receive(sent);
       return send(res, 200, { ...result, ...town.forPi() });
     }
+    if (req.method === 'GET' && route === '/api/map') return send(res, 200, atlas.read());
     if (req.method === 'GET' && route === '/api/pictures') return send(res, 200, pictures.read());
     if (req.method === 'GET' && route === '/api/clip') {
       const clip = pictures.clip(new URL(req.url, 'http://x').searchParams.get('id') || '');
@@ -286,7 +297,7 @@ function createServer({ dataDir, adminUsers = [], piKey = '', siteDir = path.joi
     if (route.startsWith('/admin/')) return file(req, res, route.slice('/admin'.length), adminDir);
     return file(req, res, route);
   });
-  server.on('close', () => { clearInterval(hourly); accounts.close(); world.close(); shop.close(); town.close(); pictures.close(); });
+  server.on('close', () => { clearInterval(hourly); accounts.close(); world.close(); shop.close(); town.close(); pictures.close(); atlas.close(); });
   return server;
 }
 

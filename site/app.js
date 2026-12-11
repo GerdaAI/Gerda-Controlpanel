@@ -3,6 +3,7 @@
 const TABS = [
   ['now', 'Now', '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'],
   ['high', 'Highlights', '<path d="M5 4h14v16H5zM10 9l5 3-5 3z"/>'],
+  ['map', 'Map', '<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/>'],
   ['log', 'Log', '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'],
   ['diary', 'Diary', '<path d="M4 19V5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0 0 4h14v-4"/>'],
   ['int', 'Interests', '<path d="M12 3l2.6 5.6 6 .7-4.4 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.4 9.3l6-.7z"/>'],
@@ -584,6 +585,78 @@ function showTokens(rows = []) {
   }));
 }
 
+/* The map: drawn here from the points' real positions, north up. */
+
+const MAP = { wide: 440, high: 440, edge: 60 };
+const LETTER = 8.4; // about the width of one letter in a name
+
+// A name goes below, beside or above its mark, wherever it covers nothing.
+function room(x, y, name, taken) {
+  const wide = name.length * LETTER;
+  const tries = [[x, y + 26, 'middle'], [x + 15, y + 5, 'start'], [x - 15, y + 5, 'end'], [x, y - 20, 'middle'], [x, y + 44, 'middle']];
+  const boxes = tries.map(([tx, ty, anchor]) => {
+    const left = tx - { start: 0, middle: wide / 2, end: wide }[anchor];
+    return { x: tx, y: ty, anchor, left, right: left + wide, top: ty - 13, bottom: ty + 4 };
+  });
+  const covers = (box) => taken.filter((t) => box.left < t.right && box.right > t.left && box.top < t.bottom && box.bottom > t.top).length
+    + (box.left < 18 || box.right > MAP.wide - 18 || box.bottom > MAP.high - 18 ? 10 : 0);
+  const best = boxes.reduce((a, b) => (covers(b) < covers(a) ? b : a));
+  taken.push(best);
+  return { x: best.x, y: best.y, 'text-anchor': best.anchor };
+}
+
+// Turns positions into places on the parchment, with the same scale both ways.
+function projection(spots) {
+  const squeeze = Math.cos((spots[0].lat * Math.PI) / 180);
+  const xs = spots.map((s) => s.lon * squeeze);
+  const ys = spots.map((s) => s.lat);
+  const middle = (list) => (Math.min(...list) + Math.max(...list)) / 2;
+  const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), 0.002);
+  const scale = (MAP.wide - 2 * MAP.edge) / span;
+  const [cx, cy] = [middle(xs), middle(ys)];
+  return (s) => [MAP.wide / 2 + (s.lon * squeeze - cx) * scale, MAP.high / 2 - (s.lat - cy) * scale];
+}
+
+function aboutPoint(p) {
+  $('map-about').replaceChildren(el('strong', {}, p.name),
+    ...(p.about ? [el('div', {}, p.about)] : []),
+    ...(p.said ? [el('div', { class: 'muted' }, `What she last thought here, ${when(p.saidAt)}:`),
+      el('div', { class: 'thought', lang: 'en' }, `"${p.said}"`)]
+      : [el('div', { class: 'muted' }, 'She has not thought anything here yet.')]));
+}
+
+function showMap({ points, gerda }) {
+  const spots = gerda ? [...points, gerda] : points;
+  $('map-seen').textContent = gerda ? `Gerda was last seen ${when(gerda.at)}.` : 'Nobody knows where Gerda is yet.';
+  if (!spots.length) return $('map').replaceChildren();
+  const at = projection(spots);
+  const chart = svg('svg', { viewBox: `0 0 ${MAP.wide} ${MAP.high}`, class: 'old-map', role: 'group', 'aria-label': 'Map of Lund' });
+  chart.append(svg('rect', { x: 6, y: 6, width: MAP.wide - 12, height: MAP.high - 12, class: 'frame' }),
+    svg('rect', { x: 14, y: 14, width: MAP.wide - 28, height: MAP.high - 28, class: 'frame thin' }),
+    svg('path', { d: 'M404 26l7 24-7-5-7 5z', class: 'ink' }),
+    svg('text', { x: 404, y: 66, 'text-anchor': 'middle' }, 'N'));
+  // The marks take room before any name is placed.
+  const mark = ([x, y]) => ({ left: x - 11, right: x + 11, top: y - 14, bottom: y + 9 });
+  const taken = [...spots].map((s) => mark(at(s)));
+  for (const p of points) {
+    const [x, y] = at(p);
+    const group = svg('g', { class: 'spot', tabindex: '0', role: 'button', 'aria-label': p.name });
+    group.append(svg('circle', { cx: x, cy: y, r: 16, class: 'hit' }),
+      svg('path', { d: `M${x - 11} ${y + 9}v-14l5 4v-9l6-6 6 6v9l5-4v14z` }),
+      svg('text', room(x, y, p.name, taken), p.name));
+    group.addEventListener('click', () => aboutPoint(p));
+    group.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); aboutPoint(p); } });
+    chart.append(group);
+  }
+  if (gerda) {
+    const [x, y] = at(gerda);
+    const mark = svg('g', { class: 'her' });
+    mark.append(svg('circle', { cx: x, cy: y, r: 7 }), svg('text', room(x, y, 'Gerda', taken), 'Gerda'));
+    chart.append(mark);
+  }
+  return $('map').replaceChildren(chart);
+}
+
 function showWorld(world) {
   if (!world.updatedAt) return;
   showTokens(world.tokens);
@@ -678,6 +751,7 @@ function showOlder(next) {
 
 function start() {
   call('/api/world').then(showWorld).catch((error) => console.error(error));
+  call('/api/map').then(showMap).catch((error) => console.error(error));
   call('/api/pictures').then(showPictures).catch((error) => console.error(error));
 
   for (const button of document.querySelectorAll('[data-sort]')) {

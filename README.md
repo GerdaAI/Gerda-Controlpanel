@@ -157,6 +157,24 @@ Medlemmen väljer hårfärg, hårlängd, kroppsbyggnad, klädfärg och högst 4 
 - `GET /api/pictures` ger stillbilden och listan med klipp, `GET /api/clip?id=` ett klipp.
 - `POST /api/pi` får vara högst 1 MB.
 
+## Kartan
+
+Fliken Map ritar en egen karta av punkterna. Punkter och texter ändras på adminsidan (fliken Map). `GET /api/map` ger `points` och `gerda` (var hon senast var).
+
+`POST /api/pi` tar även, valfritt:
+
+```json
+{
+  "position": { "lat": 55.70458, "lon": 13.1965 },
+  "log": [ { "at": "2026-12-11T12:40:00+01:00", "did": "stood", "said": "...", "lat": 55.70458, "lon": 13.1965 } ]
+}
+```
+
+- `position` är var hon är nu. `lat` och `lon` på en loggrad är var hon var då.
+- Det senaste hon sagt inom en punkts avstånd (20 m förvalt) visas vid punkten och sparas även efter loggens 60 dagar.
+- Trasiga eller utelämnade positioner hoppas över utan att anropet stoppas.
+- I `snapshot.land` och `clips[].land` kan `house: [öst, nord]` (meter från grottan) skickas. Då ritas huset med fönster och lyktor.
+
 ## Köra lokalt (Node 24)
 
 ```sh

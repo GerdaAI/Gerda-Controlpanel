@@ -14,6 +14,7 @@
   <nav class="sorts" id="admin-tabs" aria-label="Admin pages">
     <button type="button" data-id="shop">Shop</button>
     <button type="button" data-id="places">Places</button>
+    <button type="button" data-id="map">Map</button>
     <button type="button" data-id="letters">Letters</button>
     <button type="button" data-id="highlights">Highlights</button>
     <button type="button" data-id="citizens">Citizens</button>
@@ -44,6 +45,27 @@
         <table>
           <thead><tr><th>Item</th><th>Movements</th><th>Left</th><th>Sold 24 h</th><th>Price now</th><th></th></tr></thead>
           <tbody id="items"></tbody>
+        </table>
+      </div>
+    </section>
+    <section class="perg" data-tab="map" hidden>
+      <h2>Map</h2>
+      <div id="point-message" role="status"></div>
+      <form id="point-form" class="item-form">
+        <strong id="point-title">New point</strong>
+        <label>Name <input id="point-name" maxlength="40" required></label>
+        <label>Coordinates <input id="point-position" placeholder="55.7040, 13.1936" required></label>
+        <label>Her thoughts count within (metres) <input id="point-radius" type="number" min="1" max="1000" value="20" required></label>
+        <label>Text about the place <textarea id="point-about" maxlength="1000" rows="3"></textarea></label>
+        <div class="give">
+          <button type="submit" class="action">Save</button>
+          <button type="button" class="action" id="point-cancel" hidden>Cancel</button>
+        </div>
+      </form>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Point</th><th>Coordinates</th><th>Within</th><th>Text</th><th></th></tr></thead>
+          <tbody id="points"></tbody>
         </table>
       </div>
     </section>

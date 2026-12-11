@@ -155,3 +155,16 @@ details.perg { display: block; }
 #view-part { display: flex; flex-direction: column; gap: 10px; }
 .view { height: 420px; border: 1px solid #665A49; border-radius: 3px; overflow: hidden; }
 .view canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; }
+
+/* The map */
+.old-map { display: block; width: 100%; max-width: 600px; margin: 0 auto; font: 16px 'IM Fell English SC', serif; fill: #3d2b1f; }
+.old-map .frame { fill: none; stroke: #69353F; stroke-width: 3; }
+.old-map .frame.thin { stroke-width: 1; }
+.old-map .ink { fill: #69353F; }
+.old-map text { paint-order: stroke; stroke: #F1E6CD; stroke-width: 3px; stroke-linejoin: round; }
+.old-map .spot { cursor: pointer; }
+.old-map .hit { fill: transparent; }
+.old-map .spot path { fill: #D9C59C; stroke: #3d2b1f; stroke-width: 1.8; stroke-linejoin: round; }
+.old-map .spot:hover path, .old-map .spot:focus-visible path { fill: #E0B000; }
+.old-map .her { fill: #B3202A; pointer-events: none; }
+.old-map .her circle { stroke: #F1E6CD; stroke-width: 3; }

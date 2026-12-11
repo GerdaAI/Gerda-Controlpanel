@@ -290,3 +290,54 @@ $('log-clear').addEventListener('click', async () => {
     $('log-message').textContent = error.message;
   }
 });
+
+/* Map points */
+
+let editingPoint = null;
+
+function fillPoint(point) {
+  editingPoint = point ? point.id : null;
+  $('point-form').reset();
+  $('point-title').textContent = point ? `Change ${point.name}` : 'New point';
+  $('point-cancel').hidden = !point;
+  if (!point) return;
+  $('point-name').value = point.name;
+  $('point-position').value = `${point.lat}, ${point.lon}`;
+  $('point-radius').value = point.radius;
+  $('point-about').value = point.about;
+  $('point-name').focus();
+}
+
+function showPoints({ points }) {
+  $('points').replaceChildren(...points.map((point) => {
+    const edit = el('button', { type: 'button', class: 'action' }, 'Change');
+    edit.addEventListener('click', () => fillPoint(point));
+    const remove = el('button', { type: 'button', class: 'action' }, 'Remove');
+    remove.addEventListener('click', () => {
+      if (window.confirm(`Remove ${point.name} from the map?`)) changePoint('api/map/point/remove', { id: point.id }, `${point.name} is removed.`);
+    });
+    return el('tr', {}, el('td', {}, point.name), el('td', {}, `${point.lat}, ${point.lon}`),
+      el('td', {}, `${point.radius} m`), el('td', {}, point.about), el('td', {}, edit, ' ', remove));
+  }));
+}
+
+async function changePoint(route, body, done) {
+  try {
+    showPoints(await call(route, body));
+    $('point-message').textContent = done;
+    return true;
+  } catch (error) {
+    $('point-message').textContent = error.message;
+    return false;
+  }
+}
+
+$('point-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const [lat, lon] = $('point-position').value.split(',').map((part) => Number.parseFloat(part));
+  const point = { id: editingPoint, name: $('point-name').value, lat, lon, radius: Number($('point-radius').value), about: $('point-about').value };
+  if (await changePoint('api/map/point', point, `${point.name} is saved.`)) fillPoint(null);
+});
+$('point-cancel').addEventListener('click', () => fillPoint(null));
+
+call('api/map').then(showPoints).catch((error) => { $('point-message').textContent = error.message; });
